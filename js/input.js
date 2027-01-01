@@ -13,13 +13,15 @@
     x: 0, y: 0, lookX: 0, lookY: 0, moveStrength: 0, source: 'none',
     boost: false, action: false,
     actionPressed: false, boostPressed: false, clickPressed: false,
-    pausePressed: false, fsPressed: false, anyPressed: false,
+    pausePressed: false, fsPressed: false, anyPressed: false, helpPressed: false, mouseMoved: false, mouse: null,
     device: 'kb', padConnected: false, padEvent: null,
   });
 
   const keys = {};
-  const pq = { action: false, boost: false, click: false, pause: false, fs: false, any: false };
+  const pq = { action: false, boost: false, click: false, pause: false, fs: false, any: false, help: false };
   const mouse = { x: 0, y: 0, down: false };
+  inp.mouse = mouse;
+  let mouseMovedFlag = false;
 
   // ---------- keyboard ----------
   addEventListener('keydown', (e) => {
@@ -31,9 +33,10 @@
       if (e.code === 'Space') pq.boost = true;
       if (e.code === 'Escape' || e.code === 'KeyP') pq.pause = true;
       if (e.code === 'KeyF') pq.fs = true;
+      if (e.code === 'KeyH' || e.code === 'F1') pq.help = true;
     }
     keys[e.code] = true;
-    if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+    if (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'F1') e.preventDefault();
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
 
@@ -58,7 +61,7 @@
     pq.any = true;
     if (e.pointerType === 'mouse') {
       inp.device = 'kb';
-      mouse.x = e.clientX; mouse.y = e.clientY;
+      mouse.x = e.clientX; mouse.y = e.clientY; mouseMovedFlag = true;
       if (e.button === 0) { mouse.down = true; pq.click = true; }
       if (e.button === 2) pq.action = true;
       return;
@@ -76,7 +79,7 @@
   }, { passive: false });
 
   document.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; return; }
+    if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; mouseMovedFlag = true; return; }
     if (e.pointerId !== stickId) return;
     let dx = e.clientX - ox, dy = e.clientY - oy;
     const d = Math.hypot(dx, dy);
@@ -133,7 +136,7 @@
       boost: held(1) || held(6) || held(7) || held(4) || held(5),
       boostEdge: edge(1) || edge(6) || edge(7),
       actionEdge: edge(0) || edge(2),
-      startEdge: edge(9), backEdge: edge(8),
+      startEdge: edge(9), backEdge: edge(8), helpEdge: edge(3),
       anyEdge: now.some((v, i) => v && !prev[i]),
       active: Math.hypot(x, y) > 0.05 || now.some(Boolean),
     };
@@ -156,8 +159,9 @@
   // ---------- per-frame ----------
   inp.update = function () {
     inp.actionPressed = pq.action; inp.boostPressed = pq.boost; inp.clickPressed = pq.click;
-    inp.pausePressed = pq.pause; inp.fsPressed = pq.fs; inp.anyPressed = pq.any;
-    pq.action = pq.boost = pq.click = pq.pause = pq.fs = pq.any = false;
+    inp.pausePressed = pq.pause; inp.fsPressed = pq.fs; inp.anyPressed = pq.any; inp.helpPressed = pq.help;
+    pq.action = pq.boost = pq.click = pq.pause = pq.fs = pq.any = pq.help = false;
+    inp.mouseMoved = mouseMovedFlag; mouseMovedFlag = false;
 
     let kx = 0, ky = 0;
     if (keys.ArrowLeft || keys.KeyA) kx -= 1;
@@ -186,6 +190,7 @@
       if (pad.actionEdge) inp.actionPressed = true;
       if (pad.startEdge) inp.pausePressed = true;
       if (pad.backEdge) inp.fsPressed = true;
+      if (pad.helpEdge) inp.helpPressed = true;
       if (pad.anyEdge) inp.anyPressed = true;
       if (pad.active) inp.device = 'pad';
     }

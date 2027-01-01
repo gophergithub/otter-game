@@ -11,12 +11,19 @@
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; E(ctx, 0, 0.7, 5, 1.1); ctx.fill();
     const g = ctx.createLinearGradient(0, -6, 0, 0);
-    if (gold) { g.addColorStop(0, '#fff3b0'); g.addColorStop(1, '#f2b82e'); } else { g.addColorStop(0, '#f8dde3'); g.addColorStop(1, '#d98aa1'); }
-    ctx.fillStyle = g; ctx.strokeStyle = gold ? '#a56a10' : '#8e4a63'; ctx.lineWidth = 0.45; ctx.lineJoin = 'round';
+    const oy = gold === 'oyster';
+    if (oy) { g.addColorStop(0, '#dcd7ea'); g.addColorStop(1, '#8b82a8'); }
+    else if (gold) { g.addColorStop(0, '#fff3b0'); g.addColorStop(1, '#f2b82e'); } else { g.addColorStop(0, '#f8dde3'); g.addColorStop(1, '#d98aa1'); }
+    ctx.fillStyle = g; ctx.strokeStyle = oy ? '#4d4664' : gold ? '#a56a10' : '#8e4a63'; ctx.lineWidth = 0.45; ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(-1.2, 0.2); ctx.arc(0, 0, 5.4, Math.PI * 1.06, Math.PI * 1.94); ctx.lineTo(1.2, 0.2); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = gold ? 'rgba(165,106,16,0.6)' : 'rgba(142,74,99,0.6)'; ctx.lineWidth = 0.35;
+    ctx.strokeStyle = oy ? 'rgba(77,70,100,0.6)' : gold ? 'rgba(165,106,16,0.6)' : 'rgba(142,74,99,0.6)'; ctx.lineWidth = 0.35;
     for (let k = 0; k < 5; k++) { const a = Math.PI * (1.2 + 0.15 * k); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 5.2, Math.sin(a) * 5.2); ctx.stroke(); }
-    if (t !== undefined && !gold) { // twinkle so it reads as collectible
+    if (oy) { // a pearl peeking out
+      ctx.fillStyle = '#fbfbff'; ctx.beginPath(); ctx.arc(0, -2.6, 1.5, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(160,190,255,0.7)'; ctx.beginPath(); ctx.arc(0.4, -2.2, 0.8, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-0.5, -3.1, 0.4, 0, TAU); ctx.fill();
+    }
+    if (t !== undefined && (!gold || oy)) { // twinkle so it reads as collectible
       const tw = Math.max(0, Math.sin(t * 2.4));
       ctx.fillStyle = 'rgba(255,255,255,' + (0.85 * tw) + ')';
       ctx.beginPath(); const sx = 3.6, sy = -7.4, r = 1.6 * tw + 0.2;
@@ -76,6 +83,7 @@
 
   OG.drawItem = function (ctx, type, x, y, s, t) {
     if (type === 'clam') OG.drawClam(ctx, x, y, s, t);
+    else if (type === 'oyster') OG.drawClam(ctx, x, y, s, t, 'oyster');
     else if (type === 'urchin') OG.drawUrchin(ctx, x, y, s, t);
     else OG.drawCrab(ctx, x, y, s, t, 0, 0.4);
   };
@@ -144,24 +152,75 @@
     ctx.restore();
   };
 
-  // ---------- button glyphs ----------
-  OG.drawGlyph = function (ctx, x, y, device, btn, s) {
+  // ---------- button glyphs: they change with the input device in use ----------
+  const MAP = {
+    move: { pad: ['LS'], kb: ['k:W', 'k:A', 'k:S', 'k:D'], touch: ['tstick'] },
+    movec: { pad: ['LS'], kb: ['k:WASD'], touch: ['tstick'] },
+    boost: { pad: ['RT'], kb: ['k:Space'], touch: ['tboost'] },
+    action: { pad: ['A'], kb: ['k:E'], touch: ['tact'] },
+    back: { pad: ['B'], kb: ['k:Esc'], touch: [] },
+    pause: { pad: ['Start'], kb: ['k:Esc'], touch: [] },
+    help: { pad: ['Y'], kb: ['k:H'], touch: [] },
+    fs: { pad: ['Back'], kb: ['k:F'], touch: [] },
+    look: { pad: ['RS'], kb: [], touch: [] },
+    mouseswim: { pad: [], kb: ['LMB'], touch: [] },
+    mouseact: { pad: [], kb: ['RMB'], touch: [] },
+  };
+  function nameW(n) {
+    if (n.startsWith('k:')) { const l = n.slice(2); return l === 'Space' ? 16 : l === 'WASD' ? 19 : l === 'Esc' ? 10.5 : 7.6; }
+    if (n === 'RT' || n === 'LT') return 11.5;
+    if (n === 'Start' || n === 'Back') return 14;
+    if (n === 'LMB' || n === 'RMB') return 7;
+    return 9.4;
+  }
+  function pill(ctx, w, h, fill, stroke) {
+    ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(h / 2, 2)); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = stroke; ctx.lineWidth = 0.5; ctx.stroke();
+  }
+  function label(ctx, str, size, col) {
+    ctx.fillStyle = col; ctx.font = 'bold ' + size + 'px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(str, 0, 0.3);
+  }
+  function drawName(ctx, n) {
+    if (n === 'A' || n === 'B' || n === 'X' || n === 'Y') {
+      ctx.fillStyle = { A: '#58b947', B: '#e1453d', X: '#3f7fe0', Y: '#e8b422' }[n]; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.arc(0, 0, 4.3, 0, TAU); ctx.fill(); ctx.stroke(); label(ctx, n, 5.4, '#fff');
+    } else if (n === 'LS' || n === 'RS') {
+      ctx.fillStyle = '#2b2f3a'; ctx.strokeStyle = '#9aa3b5'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#4a5163'; ctx.beginPath(); ctx.arc(0, 0, 2.7, 0, TAU); ctx.fill(); label(ctx, n[0], 3.4, '#e8edf7');
+    } else if (n === 'RT' || n === 'LT' || n === 'Start' || n === 'Back') {
+      pill(ctx, nameW(n) - 0.6, 6.4, '#2b2f3a', '#9aa3b5'); label(ctx, n, n.length > 2 ? 3.6 : 3.9, '#e8edf7');
+    } else if (n.startsWith('k:')) {
+      const l = n.slice(2); pill(ctx, nameW(n) - 0.6, 7.4, '#f2f2f2', '#8a8f98'); label(ctx, l, l.length > 1 ? 3.9 : 4.8, '#2a2f38');
+    } else if (n === 'LMB' || n === 'RMB') {
+      ctx.beginPath(); ctx.roundRect(-3, -4.2, 6, 8.4, 2.8); ctx.fillStyle = '#f2f2f2'; ctx.fill(); ctx.strokeStyle = '#8a8f98'; ctx.lineWidth = 0.5; ctx.stroke();
+      ctx.fillStyle = '#4aa3ff'; ctx.beginPath(); ctx.rect(n === 'LMB' ? -2.8 : 0.2, -4, 2.6, 3.8); ctx.fill();
+      ctx.strokeStyle = '#8a8f98'; ctx.beginPath(); ctx.moveTo(0, -4.2); ctx.lineTo(0, -0.2); ctx.moveTo(-3, -0.2); ctx.lineTo(3, -0.2); ctx.stroke();
+    } else if (n === 'tstick') {
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(0, 0, 4.4, 0, TAU); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.arc(0, 0, 1.8, 0, TAU); ctx.fill();
+    } else if (n === 'tboost' || n === 'tact') {
+      ctx.fillStyle = n === 'tboost' ? '#e8b422' : '#58b947'; ctx.beginPath(); ctx.arc(0, 0, 4.3, 0, TAU); ctx.fill();
+      label(ctx, n === 'tboost' ? '\u26A1' : '\uD83D\uDC1A', 5, '#fff');
+    }
+  }
+  const namesFor = (device, action) => (MAP[action] && (MAP[action][device] || MAP[action].kb)) || [];
+  OG.glyphW = function (device, action, s) {
+    const names = namesFor(device, action);
+    return names.length ? (names.reduce((a, n) => a + nameW(n) + 1.2, -1.2)) * (s || 1) : 0;
+  };
+  // Draws the buttons for an action on the current device, centered at x. Returns the width.
+  OG.drawGlyph = function (ctx, x, y, device, action, s) {
     s = s || 1;
+    const names = namesFor(device, action);
+    if (!names.length) return 0;
+    const total = names.reduce((a, n) => a + nameW(n) + 1.2, -1.2);
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-    if (device === 'pad') {
-      const col = { A: '#58b947', B: '#e1453d', X: '#3f7fe0', Y: '#e8b422' }[btn] || '#888';
-      ctx.fillStyle = col; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 0.5;
-      ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, TAU); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 5.4px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(btn, 0, 0.3);
-    } else {
-      const label = device === 'touch' ? '' : btn === 'A' ? 'E' : btn === 'B' ? 'Space' : btn;
-      const w = label.length > 1 ? 13 : 7.4;
-      ctx.fillStyle = '#f2f2f2'; ctx.strokeStyle = '#8a8f98'; ctx.lineWidth = 0.5;
-      ctx.beginPath(); ctx.roundRect(-w / 2, -3.8, w, 7.6, 1.6); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#2a2f38'; ctx.font = 'bold 4.8px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(label, 0, 0.3);
+    let cx = -total / 2;
+    for (const n of names) {
+      const w = nameW(n);
+      ctx.save(); ctx.translate(cx + w / 2, 0); drawName(ctx, n); ctx.restore();
+      cx += w + 1.2;
     }
     ctx.restore();
+    return total * s;
   };
 })();

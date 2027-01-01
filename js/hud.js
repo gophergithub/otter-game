@@ -55,7 +55,7 @@
     // pouch
     const py = m + 35;
     for (let i = 0; i < G.cap; i++) {
-      const x = m + 10 + i * 12;
+      const x = m + 10 + i * Math.min(12, 62 / G.cap);
       ctx.beginPath(); ctx.arc(x, py, 4.6, 0, TAU);
       ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fill();
       const blink = G.fullFlash > 0 && Math.floor(t * 10) % 2 === 0;
@@ -67,22 +67,37 @@
     OG.drawClam(ctx, VW - m - 26, m + 11.5, 0.8, undefined, true);
     text(ctx, String(G.shells), VW - m - 4, m + 8.6, 8.5, '#ffe28a', 'right');
 
-    // first-seconds control hint
-    if (G.hintT > 0) {
-      const a = Math.min(1, G.hintT / 1.5);
+    if (G.state === 'play') hud.strip(ctx, G, t);
+    // biome banner
+    if (G.bannerT > 0 && G.banner) {
+      const a = Math.max(0, Math.min(1, G.bannerT / 0.8, (3.4 - G.bannerT) / 0.5));
       ctx.globalAlpha = a;
-      const line = G.device === 'pad' ? 'Swim: left stick    Boost: RT    Crack a shell: A    Pause: Start'
-        : G.device === 'touch' ? 'Swim: drag left    Boost: yellow button    Crack: shell button'
-        : 'Swim: WASD / arrows or hold mouse    Boost: Space    Crack a shell: E    Pause: Esc';
-      text(ctx, line, VW / 2, VH - 9, 5.4, '#fff', 'center');
+      text(ctx, G.banner.name, VW / 2, 36 - (1 - a) * 3, 12, '#fff4cf', 'center');
+      if (G.banner.sub) text(ctx, G.banner.sub, VW / 2, 48, 5.6, '#bfe8ff', 'center');
       ctx.globalAlpha = 1;
     }
     if (G.toastT > 0) {
       ctx.globalAlpha = Math.min(1, G.toastT);
-      const w = 70; panel(ctx, VW / 2 - w / 2, 8, w, 12);
+      ctx.font = 'bold 5.6px ' + FONT;
+      const w = ctx.measureText(G.toast).width + 14; panel(ctx, VW / 2 - w / 2, 8, w, 12);
       text(ctx, G.toast, VW / 2, 14.3, 5.6, '#fff', 'center');
       ctx.globalAlpha = 1;
     }
+  };
+
+  // small always-on controls reminder in the bottom-left corner (changes with the input device)
+  hud.strip = function (ctx, G, t) {
+    if (G.device === 'touch') return;
+    const rows = [['movec', 'Swim'], ['boost', 'Boost'], ['action', G.actLabel || 'Crack shell'], ['help', 'Controls']];
+    const rh = 9.6, h = rows.length * rh + 3.4, w = 64, x0 = 5, y0 = VH - 5 - h;
+    ctx.globalAlpha = 0.85; panel(ctx, x0, y0, w, h);
+    rows.forEach((r, i) => {
+      const cy = y0 + 2.4 + rh * i + rh / 2;
+      ctx.globalAlpha = r[0] === 'action' && G.actDim ? 0.4 : 0.95;
+      OG.drawGlyph(ctx, x0 + 17, cy, G.device, r[0], 0.88);
+      text(ctx, r[1], x0 + 31, cy + 0.3, 5.2, '#fff', 'left');
+    });
+    ctx.globalAlpha = 1;
   };
 
   // "press A to crack" bubble above the otter
@@ -90,16 +105,17 @@
     const by = y - 20 + Math.sin(t * 3) * 1;
     rr(ctx, x - 13, by - 6.5, 26, 13, 4); ctx.fillStyle = 'rgba(6,28,56,0.62)'; ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 0.5; ctx.stroke();
-    OG.drawGlyph(ctx, x - 5.5, by, G.device, 'A', 1);
-    OG.drawItem(ctx, type, x + 6.5, by + 3.4, type === 'crab' ? 0.55 : 0.62, t);
+    OG.drawGlyph(ctx, x - 5.5, by, G.device, 'action', 1);
+    if (type === 'shop') OG.drawClam(ctx, x + 6.5, by + 3, 0.75, undefined, true);
+    else OG.drawItem(ctx, type, x + 6.5, by + 3.4, type === 'crab' ? 0.55 : 0.62, t);
   };
 
   // timing ring for cracking: shrinking ring should meet the fixed target ring
-  hud.ring = function (ctx, cx, cy, c, RT, R0, good) {
+  hud.ring = function (ctx, cx, cy, c, RT, R0, P) {
     if (c.ringT < 0) return;
-    const p = Math.min(1, c.ringT / 1.25), r = R0 * (1 - p);
+    const p = Math.min(1, c.ringT / P.dur), r = R0 * (1 - p);
     const err = Math.abs(r - RT);
-    const hot = err <= 2.2 ? 2 : err <= 5.5 ? 1 : 0;
+    const hot = err <= P.pw ? 2 : err <= P.gw ? 1 : 0;
     ctx.save();
     ctx.lineWidth = 1;
     ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(cx, cy, RT, 0, TAU); ctx.stroke();
@@ -126,21 +142,130 @@
     ctx.globalAlpha = 1;
   };
 
+  function tw(ctx, str, size) { ctx.font = 'bold ' + size + 'px ' + FONT; return ctx.measureText(str).width; }
+  // a glyph followed by a label, left-aligned at x; returns the width used
+  function hint(ctx, G, action, label, x, y, size) {
+    const gw = OG.glyphW(G.device, action, 1);
+    if (!gw) return 0;
+    OG.drawGlyph(ctx, x + gw / 2, y, G.device, action, 1);
+    text(ctx, label, x + gw + 3, y + 0.3, size || 5, 'rgba(255,255,255,0.9)', 'left');
+    return gw + 3 + tw(ctx, label, size || 5);
+  }
+
   hud.title = function (ctx, G, t) {
     ctx.fillStyle = 'rgba(3,18,40,0.38)'; ctx.fillRect(0, 0, VW, VH);
     const y = 40 + Math.sin(t * 1.5) * 1.2;
     text(ctx, 'Otter Adventure', VW / 2, y, 22, '#fff4cf', 'center');
     const blink = 0.65 + 0.35 * Math.sin(t * 3);
     ctx.globalAlpha = blink;
-    OG.drawGlyph(ctx, VW / 2 - 40, 150, G.device, 'A', 1.2);
-    text(ctx, G.device === 'pad' ? 'Press A to start' : G.device === 'touch' ? 'Tap to start' : 'Press E, Space or click', VW / 2 - 32, 150.4, 8, '#fff', 'left');
+    OG.drawGlyph(ctx, VW / 2 - 40, 146, G.device, 'action', 1.2);
+    text(ctx, G.device === 'pad' ? 'Press A to start' : G.device === 'touch' ? 'Tap to start' : 'Press E, Space or click', VW / 2 - 32, 146.4, 8, '#fff', 'left');
     ctx.globalAlpha = 1;
-    text(ctx, 'F: fullscreen', VW - 6, VH - 6, 4.6, 'rgba(255,255,255,0.7)', 'right');
+    hint(ctx, G, 'help', 'Controls', 8, VH - 9, 5);
+    const fw = OG.glyphW(G.device, 'fs', 1);
+    if (fw) hint(ctx, G, 'fs', 'Fullscreen', VW - 8 - (fw + 3 + tw(ctx, 'Fullscreen', 5)), VH - 9, 5);
   };
 
   hud.pause = function (ctx, G, t) {
     ctx.fillStyle = 'rgba(3,18,40,0.55)'; ctx.fillRect(0, 0, VW, VH);
-    text(ctx, 'Paused', VW / 2, 70, 20, '#fff', 'center');
-    text(ctx, G.device === 'pad' ? 'Press Start to keep swimming' : 'Press Esc to keep swimming', VW / 2, 98, 7.5, '#dff3ff', 'center');
+    text(ctx, 'Paused', VW / 2, 66, 20, '#fff', 'center');
+    const gw = OG.glyphW(G.device, 'pause', 1);
+    if (gw) {
+      const lbl = 'keep swimming', w = gw + 3 + tw(ctx, lbl, 7.5), x = VW / 2 - w / 2;
+      hint(ctx, G, 'pause', lbl, x, 94, 7.5);
+    } else text(ctx, 'Tap to keep swimming', VW / 2, 94, 7.5, '#dff3ff', 'center');
+    const w2 = OG.glyphW(G.device, 'help', 1);
+    if (w2) hint(ctx, G, 'help', 'Controls', VW / 2 - (w2 + 3 + tw(ctx, 'Controls', 6.4)) / 2, 112, 6.4);
+  };
+
+  // ---------- controls page ----------
+  hud.help = function (ctx, G, t) {
+    ctx.fillStyle = 'rgba(3,18,40,0.72)'; ctx.fillRect(0, 0, VW, VH);
+    panel(ctx, 26, 8, 268, 164);
+    text(ctx, 'Controls', VW / 2, 20, 10, '#fff4cf', 'center');
+    const d = G.device;
+    const rows = d === 'pad'
+      ? [['move', 'Swim'], ['look', 'Look around'], ['boost', 'Boost (RT, LT, B or bumpers)'], ['action', 'Crack a shell / open the shop'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']]
+      : d === 'touch'
+        ? [['move', 'Swim: drag on the left'], ['boost', 'Boost: yellow button'], ['action', 'Crack a shell: shell button']]
+        : [['move', 'Swim'], ['mouseswim', 'Hold to swim toward the mouse'], ['boost', 'Boost'], ['action', 'Crack a shell / open the shop'], ['mouseact', 'Same, with the mouse'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']];
+    const y0 = 34, rh = d === 'pad' ? 13 : 11.6;
+    rows.forEach((r, i) => {
+      const y = y0 + i * rh;
+      OG.drawGlyph(ctx, 68, y, d, r[0], 1.25);
+      text(ctx, r[1], 102, y + 0.4, 6.2, '#fff', 'left');
+    });
+    const ty = y0 + rows.length * rh + 6;
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(40, ty - 5, 240, 0.5);
+    const tips = [
+      'Collect food, then crack it open at the surface. Tap when the rings match!',
+      'A full belly makes you fast and sparkly. Watch your breath bubbles.',
+      'Spend shells at the raft to dive deeper and swim faster.',
+    ];
+    tips.forEach((tp, i) => text(ctx, tp, VW / 2, ty + 3 + i * 8, 5.2, '#cfeaff', 'center'));
+    const gw = OG.glyphW(d, 'help', 1) || OG.glyphW(d, 'pause', 1);
+    const act = OG.glyphW(d, 'help', 1) ? 'help' : 'pause';
+    if (gw) hint(ctx, G, act, 'Close', VW / 2 - (gw + 3 + tw(ctx, 'Close', 5.4)) / 2, 164, 5.4);
+    else text(ctx, 'Tap to close', VW / 2, 164, 5.4, '#dff3ff', 'center');
+  };
+
+  // ---------- raft shop ----------
+  const SHOP = { x: 58, y0: 37, rh: 21, w: 204, h: 19 };
+  hud.shopRow = (i) => ({ x: SHOP.x, y: SHOP.y0 + i * SHOP.rh, w: SHOP.w, h: SHOP.h });
+  function upIcon(ctx, id, x, y) {
+    ctx.save(); ctx.translate(x, y);
+    if (id === 'breath') {
+      ctx.fillStyle = 'rgba(190,240,255,0.35)'; ctx.strokeStyle = 'rgba(235,252,255,0.95)'; ctx.lineWidth = 0.7;
+      ctx.beginPath(); ctx.arc(0, 0, 4.4, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(-1.5, -1.6, 1.1, 0, TAU); ctx.fill();
+    } else if (id === 'speed') {
+      ctx.strokeStyle = '#ffe070'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (const dx of [-2.6, 1.6]) { ctx.beginPath(); ctx.moveTo(dx - 2, -3.6); ctx.lineTo(dx + 2, 0); ctx.lineTo(dx - 2, 3.6); ctx.stroke(); }
+    } else if (id === 'pouch') {
+      ctx.fillStyle = '#c28a4f'; ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 0.6;
+      ctx.beginPath(); ctx.moveTo(-2.4, -3.8); ctx.quadraticCurveTo(-5.4, 0.5, -3.8, 3.8); ctx.lineTo(3.8, 3.8); ctx.quadraticCurveTo(5.4, 0.5, 2.4, -3.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e2b677'; ctx.fillRect(-2.8, -4.4, 5.6, 1.6);
+    } else {
+      OG.drawStone(ctx, 0, 1.6, 0.85);
+      OG.drawClam(ctx, 0, -1.6, 0.6, undefined, true);
+    }
+    ctx.restore();
+  }
+  hud.shop = function (ctx, G, t) {
+    ctx.fillStyle = 'rgba(3,18,40,0.5)'; ctx.fillRect(0, 0, VW, VH);
+    panel(ctx, 50, 10, 220, 150);
+    text(ctx, 'Otter Raft Shop', VW / 2, 23, 9, '#fff4cf', 'center');
+    OG.drawClam(ctx, 236, 24, 0.85, undefined, true);
+    text(ctx, String(G.shells), 262, 23.4, 8.5, '#ffe28a', 'right');
+    OG.UPS.forEach((u, i) => {
+      const r = hud.shopRow(i), lvl = G.up[u.id], max = lvl >= 4, cost = max ? 0 : u.cost[lvl - 1];
+      const sel = G.sel === i, can = !max && G.shells >= cost;
+      const flash = G.shopFlash > 0 && G.shopRow === i ? G.shopFlash : 0;
+      rr(ctx, r.x, r.y, r.w, r.h, 3.5);
+      ctx.fillStyle = sel ? 'rgba(255,240,170,' + (0.2 + flash * 0.4) + ')' : 'rgba(255,255,255,0.06)'; ctx.fill();
+      if (sel) { ctx.strokeStyle = 'rgba(255,240,170,0.85)'; ctx.lineWidth = 0.8; ctx.stroke(); }
+      upIcon(ctx, u.id, r.x + 11, r.y + r.h / 2);
+      text(ctx, u.name, r.x + 23, r.y + r.h / 2 + 0.3, 6.2, '#fff', 'left');
+      for (let k = 0; k < 4; k++) {
+        const px = r.x + 92 + k * 6.6, py = r.y + r.h / 2;
+        ctx.beginPath(); ctx.arc(px, py, 2.2, 0, TAU);
+        ctx.fillStyle = k < lvl ? '#ffd84a' : 'rgba(255,255,255,0.15)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 0.4; ctx.stroke();
+      }
+      if (max) text(ctx, 'MAX', r.x + r.w - 8, r.y + r.h / 2 + 0.3, 6, '#9fe8a0', 'right');
+      else {
+        const col = can ? '#ffe28a' : '#ff9d8a';
+        text(ctx, String(cost), r.x + r.w - 8, r.y + r.h / 2 + 0.3, 6.6, col, 'right');
+        OG.drawClam(ctx, r.x + r.w - 14 - tw(ctx, String(cost), 6.6), r.y + r.h / 2 + 2.6, 0.7, undefined, true);
+      }
+    });
+    const su = OG.UPS[G.sel], sl = G.up[su.id];
+    const msg = G.shopMsgT > 0 ? G.shopMsg : sl >= 4 ? 'All done!' : su.desc[sl - 1];
+    text(ctx, msg, VW / 2, 130, 5.8, G.shopMsgT > 0 ? '#ffb7a3' : '#dff3ff', 'center');
+    // footer
+    const items = [['movec', 'Choose'], ['action', 'Buy'], ['pause', 'Close']];
+    let total = -6; items.forEach((it) => { total += OG.glyphW(G.device, it[0], 1) + 3 + tw(ctx, it[1], 5) + 6; });
+    let x = VW / 2 - total / 2;
+    items.forEach((it) => { x += hint(ctx, G, it[0], it[1], x, 147, 5) + 6; });
   };
 })();

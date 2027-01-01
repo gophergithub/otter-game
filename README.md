@@ -20,6 +20,7 @@ Progress will be saved on-device with localStorage .
 | Boost | RT, LT, B or bumpers | Space or Shift | |
 | Crack a shell / confirm | A or X | E or Enter | Right click (left click also taps during the crack game) |
 | Pause | Start | Esc or P | |
+| Controls page | Y | H or F1 | |
 | Fullscreen | Back | F | |
 | Camera look-ahead | Right stick | | |
 
@@ -31,6 +32,13 @@ Swim down and bump into clams, urchins and crabs to put them in your pouch (3 sl
 Swim to the surface with food, press the action button to roll onto your back, then press it again when the
 shrinking ring meets the target ring. A full belly makes you faster and sparkly, and cracking shells earns shiny shells.
 Your breath bubbles run down while underwater. Run out and you float back up, no harm done.
+
+## Biomes and upgrades
+The sea floor steps deeper going right: Sunny Shallows, Kelp Forest, Coral Reef, Deep Blue. How deep you can dive depends on your **Deep Breath** level (1 to 4), so new areas open as you upgrade. Pearl oysters in the reef and deep water give bonus shells.
+
+Swim to the raft on the left and press the action button to spend shells on Deep Breath, Fast Paws, Big Pouch and Lucky Paws (easier shell cracking). Upgrades save on the device.
+
+On-screen button hints follow whatever you last used (Xbox pad, keyboard or mouse). The bottom-left strip shows the basics and the controls page has the rest.
 
 ## Layout
 

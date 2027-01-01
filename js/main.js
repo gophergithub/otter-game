@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.2.0';
+  OG.VERSION = '0.3.0';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -30,17 +30,38 @@
     clam: { hard: 2, food: 0.22, r: 12, lift: 0.5 },
     urchin: { hard: 3, food: 0.3, r: 12, lift: 0.5 },
     crab: { hard: 3, food: 0.34, r: 13, lift: 0.5 },
+    oyster: { hard: 3, food: 0.4, r: 12, lift: 0.5, bonus: 2 },
   };
   const G = {
     state: 'title', t: 0, belly: 0.7, breath: 1, shells: 0, pouch: [], cap: 3,
     fullFlash: 0, hintT: 0, toast: '', toastT: 0, lowT: 0, device: 'kb', sparkT: 0,
+    up: { breath: 1, speed: 1, pouch: 1, crack: 1 }, sel: 0, navPrev: 0, shopFlash: 0, shopRow: -1, shopMsg: '', shopMsgT: 0,
+    banner: null, bannerT: 0, bannerAt: -99, biomeId: null, limitT: 0, helpFrom: 'play', nearRaft: false, actLabel: 'Crack shell', actDim: false, shopHinted: false,
   };
+
+  // ---------- upgrades (bought at the raft) ----------
+  const UPS = [
+    { id: 'breath', name: 'Deep Breath', cost: [6, 14, 28], desc: ['Dive into the Kelp Forest', 'Dive into the Coral Reef', 'Dive into the Deep Blue'] },
+    { id: 'speed', name: 'Fast Paws', cost: [5, 10, 20], desc: ['Swim a little faster', 'Swim faster still', 'Zoom!'] },
+    { id: 'pouch', name: 'Big Pouch', cost: [5, 10, 20], desc: ['Carry 4 snacks', 'Carry 5 snacks', 'Carry 6 snacks'] },
+    { id: 'crack', name: 'Lucky Paws', cost: [5, 10, 20], desc: ['Cracking gets easier', 'Even easier', 'A cracking pro!'] },
+  ];
+  OG.UPS = UPS;
+  const DEPTH = [0, 176, 256, 340, 436]; // how deep each Breath level lets you dive
+  const applyUps = () => { G.cap = 2 + G.up.pouch; OG.depthLimit = DEPTH[G.up.breath]; };
+  const crackP = () => { const l = G.up.crack - 1; return { dur: 1.25 + 0.15 * l, pw: 2.2 + 0.5 * l, gw: 5.5 + 0.8 * l }; };
   const SAVE_KEY = 'otter.save.v1';
-  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && typeof s.shells === 'number') G.shells = s.shells; } catch (_) {}
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells })); } catch (_) {} }
+  try {
+    const sv = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (sv && typeof sv.shells === 'number') G.shells = sv.shells;
+    if (sv && sv.up) for (const k in G.up) if (typeof sv.up[k] === 'number') G.up[k] = clamp(Math.round(sv.up[k]), 1, 4);
+  } catch (_) {}
+  applyUps();
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up })); } catch (_) {} }
   const toast = (s) => { G.toast = s; G.toastT = 2.6; };
 
   const MAXV = 62, BOOST = 1.7, BREATH_SECS = 32;
+  const breathSecs = () => BREATH_SECS + 12 * (G.up.breath - 1);
   const otter = { x: 330, y: 90, vx: 0, vy: 0, face: 1, anim: 0, tilt: 0, moving: false };
   const cam = { x: 0, y: 0 };
   const bubbles = [], parts = [], floaters = [];
@@ -56,6 +77,8 @@
     for (let i = 0; i < 28; i++) items.push(mk('clam', 230 + r() * (W - 280)));
     OG.rocks.slice(0, 10).forEach((rk, i) => items.push(mk('urchin', rk.x + (i % 2 ? 1 : -1) * (rk.a + 4))));
     for (let i = 0; i < 6; i++) items.push(mk('crab', 260 + r() * (W - 320)));
+    for (let i = 0; i < 7; i++) items.push(mk('oyster', 960 + r() * 310));
+    for (let i = 0; i < 6; i++) items.push(mk('oyster', 1300 + r() * 270));
   }
 
   // ---------- effects ----------
@@ -75,7 +98,7 @@
   function addBubble(x, y, r, vy) { if (bubbles.length < 140) bubbles.push({ x, y, r, vy, ph: Math.random() * TAU }); }
 
   // ---------- cracking a shell (floating on your back at the surface) ----------
-  const RING_DUR = 1.25, RT = 7, R0 = 22;
+  const RT = 7, R0 = 22;
   const crack = { active: false, exiting: false, flip: 0, enterT: 0, type: null, need: 0, hits: 0, perfects: 0, ringT: -1, doneT: 0, bump: 0, showMeat: false };
   const shellPos = () => ({ x: otter.x + otter.face * 5.5, y: otter.y - 12 });
 
@@ -93,17 +116,17 @@
     const c = crack, def = TYPES[c.type], p = shellPos();
     G.pouch.shift();
     G.belly = Math.min(1, G.belly + def.food);
-    const gain = 1 + c.perfects;
+    const gain = 1 + c.perfects + (def.bonus || 0);
     G.shells += gain; save();
     c.doneT = 1.0; c.showMeat = true;
     floater('+' + gain, p.x, p.y - 20, '#ffe28a', 8);
-    pieces(p.x, p.y, c.type === 'crab' ? '#e8603c' : c.type === 'urchin' ? '#6b3c9e' : '#f2c6d0');
+    pieces(p.x, p.y, c.type === 'crab' ? '#e8603c' : c.type === 'urchin' ? '#6b3c9e' : c.type === 'oyster' ? '#bdb4d8' : '#f2c6d0');
     setTimeout(() => OG.audio.eat(), 180);
   }
   function judge(r, timeout) {
     const c = crack, p = shellPos();
-    const err = Math.abs(r - RT);
-    const res = timeout ? 'miss' : err <= 2.2 ? 'perfect' : err <= 5.5 ? 'good' : 'miss';
+    const err = Math.abs(r - RT), P = crackP();
+    const res = timeout ? 'miss' : err <= P.pw ? 'perfect' : err <= P.gw ? 'good' : 'miss';
     c.ringT = -0.55;
     if (res === 'miss') {
       OG.audio.miss(); floater('Miss', p.x, p.y - 22, '#aee0ff', 5.6);
@@ -124,7 +147,7 @@
     c.flip += clamp((c.active && !c.exiting ? 1 : 0) - c.flip, -3 * dt, 3 * dt);
     c.bump = Math.max(0, c.bump - dt * 4);
     if (!c.active) {
-      if (playing && inp.actionPressed && o.y <= SURF + 4 && G.pouch.length > 0) startCrack();
+      if (playing && inp.actionPressed && o.y <= SURF + 4 && G.pouch.length > 0 && !G.nearRaft) startCrack();
       return;
     }
     c.enterT += dt;
@@ -138,10 +161,10 @@
     if (c.flip < 0.95) return;
     c.ringT += dt;
     if (c.ringT < 0) return;
-    const r = R0 * (1 - c.ringT / RING_DUR);
+    const P = crackP(), r = R0 * (1 - c.ringT / P.dur);
     const tap = inp.actionPressed || inp.boostPressed || inp.clickPressed;
     if (tap && c.ringT > 0.15) judge(r, false);
-    else if (c.ringT >= RING_DUR) judge(-99, true);
+    else if (c.ringT >= P.dur) judge(-99, true);
   }
 
   // ---------- helpers ----------
@@ -160,6 +183,24 @@
   }
   { const c = camTarget(null); cam.x = c.x; cam.y = c.y; }
 
+  function buy(i) {
+    const u = UPS[i], lvl = G.up[u.id];
+    if (lvl >= 4) { OG.audio.miss(); return false; }
+    const cost = u.cost[lvl - 1];
+    if (G.shells < cost) { G.shopMsg = 'Find more shells!'; G.shopMsgT = 1.6; OG.audio.miss(); return false; }
+    G.shells -= cost; G.up[u.id] = lvl + 1; applyUps(); save();
+    G.shopFlash = 0.6; G.shopRow = i; OG.audio.perfect(); OG.audio.sparkle(); OG.input.rumble(0.2, 0.5, 120);
+    return true;
+  }
+  function mouseRow() {
+    const m = OG.input.mouse; if (!m) return -1;
+    const r = canvas.getBoundingClientRect(), k = VW / r.width;
+    const x = (m.x - r.left) * k, y = (m.y - r.top) * k;
+    for (let i = 0; i < UPS.length; i++) { const q = OG.hud.shopRow(i); if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) return i; }
+    return -1;
+  }
+  const padClose = (inp) => inp.pausePressed || inp.helpPressed || (inp.device === 'pad' && inp.boostPressed);
+
   // ---------- update ----------
   function update(dt) {
     const inp = OG.input;
@@ -172,6 +213,30 @@
       inp.padEvent = null;
     }
     if (G.toastT > 0) G.toastT -= dt;
+    if (G.bannerT > 0) G.bannerT -= dt;
+    if (G.shopMsgT > 0) G.shopMsgT -= dt;
+    if (G.shopFlash > 0) G.shopFlash -= dt;
+    OG.depthLimit = DEPTH[G.up.breath];
+
+    if (inp.helpPressed && G.state !== 'shop') {
+      if (G.state === 'help') G.state = G.helpFrom; else { G.helpFrom = G.state; G.state = 'help'; }
+      G.toastT = 0; OG.audio.ui(); return;
+    }
+    if (G.state === 'help') {
+      if (inp.pausePressed || inp.actionPressed || inp.clickPressed || (inp.device === 'pad' && inp.boostPressed)) { G.state = G.helpFrom; OG.audio.ui(); }
+      return;
+    }
+    if (G.state === 'shop') {
+      const ny = inp.source !== 'mouse' && Math.abs(inp.y) > 0.6 ? Math.sign(inp.y) : 0;
+      if (ny && ny !== G.navPrev) { G.sel = (G.sel + ny + UPS.length) % UPS.length; OG.audio.ui(); }
+      G.navPrev = ny;
+      const mr = mouseRow();
+      if (inp.mouseMoved && mr >= 0 && mr !== G.sel) { G.sel = mr; OG.audio.ui(); }
+      if (inp.clickPressed && mr >= 0) { G.sel = mr; buy(mr); }
+      else if (inp.actionPressed) buy(G.sel);
+      if (padClose(inp)) { G.state = 'play'; OG.audio.ui(); }
+      return;
+    }
 
     if (G.state === 'pause') {
       if (inp.pausePressed || inp.actionPressed || inp.clickPressed) { G.state = 'play'; OG.audio.ui(); }
@@ -188,6 +253,12 @@
     if (playing && G.hintT > 0) G.hintT -= dt;
     if (G.fullFlash > 0) G.fullFlash -= dt;
 
+    G.nearRaft = Math.abs(o.x - OG.RAFT_X) < 26 && o.y <= SURF + 6;
+    G.actLabel = crack.active ? 'Tap!' : G.nearRaft ? 'Shop' : 'Crack shell';
+    G.actDim = !crack.active && !G.nearRaft && G.pouch.length === 0;
+    if (playing && G.nearRaft && !crack.active && inp.actionPressed) { G.state = 'shop'; G.navPrev = 0; G.toastT = 0; OG.audio.ui(); return; }
+    if (playing && !G.shopHinted && G.shells >= UPS[0].cost[0]) { G.shopHinted = true; toast('Shells! Spend them at the raft'); }
+
     let ix = playing ? inp.x : 0, iy = playing ? inp.y : 0, boost = playing && inp.boost;
     updateCrack(dt, playing, inp);
     if (crack.active) { ix = iy = 0; boost = false; }
@@ -197,7 +268,7 @@
     if (gasping && iy > 0) iy = 0;
 
     const sparkle = G.belly >= 0.8, cold = G.belly < 0.2;
-    const sp = MAXV * (sparkle ? 1.2 : cold ? 0.75 : 1) * (boost ? BOOST : 1);
+    const sp = MAXV * (1 + 0.12 * (G.up.speed - 1)) * (sparkle ? 1.2 : cold ? 0.75 : 1) * (boost ? BOOST : 1);
     const mag = Math.hypot(ix, iy);
     const k = 1 - Math.exp(-(mag > 0 ? 6 : 2.5) * dt);
     o.vx += (ix * sp - o.vx) * k;
@@ -211,6 +282,12 @@
     if (o.y > floor) { o.y = floor; if (o.vy > 0) o.vy = 0; }
     const minY = crack.active ? SURF - 3 : SURF - 1;
     if (o.y < minY) { o.y = minY; if (o.vy < 0) o.vy = 0; }
+    const lim = OG.depthLimit - 6; // your breath decides how deep you can dive
+    if (o.y > lim) {
+      o.y = lim; if (o.vy > 0) o.vy = 0;
+      if (playing && G.limitT <= 0) { G.limitT = 8; toast('Too deep! Get Deep Breath at the raft'); }
+    }
+    if (G.limitT > 0) G.limitT -= dt;
     if (crack.active) { o.vx = o.vy = 0; o.y += (SURF - 2.5 - o.y) * Math.min(1, dt * 6); }
     if ((prevY > SURF) !== (o.y > SURF) && Math.abs(o.vy) > 14) {
       droplets(o.x, SURF - 1, 14); OG.audio.splash(); inp.rumble(0.15, 0.1, 60);
@@ -225,7 +302,7 @@
 
     // breath and belly
     if (playing) {
-      if (underwater) G.breath = Math.max(0, G.breath - (dt / BREATH_SECS) * (boost ? 1.8 : 1));
+      if (underwater) G.breath = Math.max(0, G.breath - (dt / breathSecs()) * (boost ? 1.8 : 1));
       else G.breath = Math.min(1, G.breath + dt * 0.5);
       if (G.breath > 0 && G.breath < 0.25) {
         G.lowT -= dt;
@@ -235,6 +312,17 @@
       if (sparkle) {
         G.sparkT -= dt;
         if (G.sparkT <= 0) { G.sparkT = 0.09; spark(o.x + (Math.random() - 0.5) * 24, o.y + (Math.random() - 0.5) * 10, 1, '#fff0a0', 6); }
+      }
+    }
+
+    if (playing) {
+      const bm = OG.biomeAt(o.x);
+      if (bm.id !== G.biomeId) {
+        const first = G.biomeId === null; G.biomeId = bm.id;
+        if (first || G.t - G.bannerAt > 1.5) {
+          G.banner = { name: bm.name, sub: bm.need > G.up.breath ? 'Needs Deep Breath level ' + bm.need : '' };
+          G.bannerT = 3.4; G.bannerAt = G.t; if (!first) OG.audio.sparkle();
+        }
       }
     }
 
@@ -314,6 +402,7 @@
       const sx = it.x - cam.x; if (sx < -14 || sx > VW + 14) continue;
       const sy = it.y - cam.y;
       if (it.type === 'clam') OG.drawClam(ctx, sx, sy, 1, t + it.ph);
+      else if (it.type === 'oyster') OG.drawClam(ctx, sx, sy, 1.05, t + it.ph, 'oyster');
       else if (it.type === 'urchin') OG.drawUrchin(ctx, sx, sy, 1, t + it.ph);
       else OG.drawCrab(ctx, sx, sy, 1, t, it.dir, it.moving ? 1 : 0.15);
     }
@@ -368,7 +457,7 @@
     ctx.fillStyle = '#74492b'; ctx.strokeStyle = '#3a2114'; ctx.lineWidth = 0.4;
     for (const d of [-1, 1]) { ctx.beginPath(); ctx.ellipse(ix + d * 4.6, iy - 0.6, 2, 1.4, d * 0.5, 0, TAU); ctx.fill(); ctx.stroke(); }
     if (!c.showMeat) {
-      OG.hud.ring(ctx, ix, iy - 3.5, c, RT, R0);
+      OG.hud.ring(ctx, ix, iy - 3.5, c, RT, R0, crackP());
       OG.hud.pips(ctx, ix, iy - 3.5 - R0 - 3, c.need, c.hits);
     }
   }
@@ -376,6 +465,7 @@
     ctx.setTransform(S, 0, 0, S, 0, 0);
     OG.art.back(ctx, cam, t);
     OG.art.main(ctx, cam, t);
+    OG.art.raft(ctx, cam, t);
     drawItems(t);
     drawBubbles();
     const pos = drawOtter(t);
@@ -384,10 +474,15 @@
     OG.art.surface(ctx, cam, t);
     OG.art.front(ctx, cam, t);
     if (G.state !== 'title') OG.hud.draw(ctx, G, t);
-    if (G.state === 'play' && !crack.active && otter.y <= SURF + 4 && G.pouch.length) OG.hud.prompt(ctx, pos.sx, pos.sy, G, t, G.pouch[0]);
+    if (G.state === 'play' && !crack.active) {
+      if (G.nearRaft) OG.hud.prompt(ctx, pos.sx, pos.sy, G, t, 'shop');
+      else if (otter.y <= SURF + 4 && G.pouch.length) OG.hud.prompt(ctx, pos.sx, pos.sy, G, t, G.pouch[0]);
+    }
     OG.hud.floaters(ctx, floaters.map((f) => ({ text: f.text, x: f.x - cam.x, y: f.y - cam.y, life: f.life, color: f.color, size: f.size })));
     if (G.state === 'title') OG.hud.title(ctx, G, t);
     if (G.state === 'pause') OG.hud.pause(ctx, G, t);
+    if (G.state === 'shop') OG.hud.shop(ctx, G, t);
+    if (G.state === 'help') OG.hud.help(ctx, G, t);
   }
 
   let last = performance.now(), time = 0;
@@ -401,5 +496,5 @@
   }
   requestAnimationFrame(frame);
 
-  OG._debug = { G, otter, cam, crack, items, parts, update, render, TYPES, RT, R0, RING_DUR };
+  OG._debug = { G, otter, cam, crack, items, parts, update, render, TYPES, RT, R0, UPS, DEPTH, crackP, buy, applyUps };
 })();

@@ -25,14 +25,33 @@
   const camYl = (cam, f) => MAXCY + (cam.y - MAXCY) * f;
   const rangeOf = (f) => (W - VW) * f + VW + 40;
 
-  // ---------- terrain ----------
+  // ---------- biomes and terrain ----------
+  // Four zones going right, each with a deeper seabed. Breath level decides how deep you may dive (main.js).
+  const BIOMES = [
+    { id: 'shallows', name: 'Sunny Shallows', x0: 170, floor: 150, need: 1, tint: [255, 240, 170, 0.04] },
+    { id: 'kelp', name: 'Kelp Forest', x0: 560, floor: 232, need: 2, tint: [20, 120, 70, 0.17] },
+    { id: 'reef', name: 'Coral Reef', x0: 940, floor: 318, need: 3, tint: [255, 110, 150, 0.08] },
+    { id: 'deep', name: 'Deep Blue', x0: 1280, floor: 404, need: 4, tint: [20, 30, 120, 0.26] },
+  ];
+  BIOMES.forEach((bm, i) => { bm.x1 = i < 3 ? BIOMES[i + 1].x0 : W; });
+  OG.BIOMES = BIOMES;
+  OG.biomeAt = (x) => { for (let i = 3; i >= 0; i--) if (x >= BIOMES[i].x0) return BIOMES[i]; return BIOMES[0]; };
+  const smooth = (t) => t * t * (3 - 2 * t);
+  function tintAt(x) {
+    const cs = BIOMES.map((bm) => (bm.x0 + bm.x1) / 2);
+    if (x <= cs[0]) return BIOMES[0].tint;
+    for (let i = 0; i < 3; i++) {
+      if (x <= cs[i + 1]) { const t = (x - cs[i]) / (cs[i + 1] - cs[i]); return BIOMES[i].tint.map((v, k) => lerp(v, BIOMES[i + 1].tint[k], t)); }
+    }
+    return BIOMES[3].tint;
+  }
+
   const floorArr = new Float32Array(W + 2);
   for (let x = 0; x <= W + 1; x++) {
-    let y = FLOOR + Math.sin(x * 0.021) * 6 + Math.sin(x * 0.057 + 1.3) * 3.5;
-    if (x < 190) { // gentle beach on the left, where the otter's cove will go
-      const t = clamp((x - 40) / 150, 0, 1);
-      y = lerp(SURF - 8, y, t * t * (3 - 2 * t));
-    }
+    let y = BIOMES[0].floor;
+    for (let i = 1; i < 4; i++) y = lerp(y, BIOMES[i].floor, smooth(clamp((x - (BIOMES[i].x0 - 70)) / 140, 0, 1)));
+    y += Math.sin(x * 0.021) * 5 + Math.sin(x * 0.057 + 1.3) * 3;
+    if (x < 190) y = lerp(SURF - 8, y, smooth(clamp((x - 40) / 150, 0, 1))); // beach on the left
     floorArr[x] = y;
   }
   OG.floorY = (x) => {
@@ -155,18 +174,27 @@
   }
   const midKelp = genKelp(11, 0.55, 34, 40, 105, 3.2, 1);
   const fgKelp = genKelp(13, 1.35, 9, 110, 200, 8, 0.9);
-  const mainKelp = [];
+  const mainKelp = [], grass = [], corals = [], glowPlants = [], jellies = [];
   {
     const r = rng(21);
-    for (let c = 0; c < 24; c++) {
-      const cx = 230 + r() * (W - 260), n = 1 + Math.floor(r() * 3);
-      for (let j = 0; j < n; j++) mainKelp.push({ x: cx + (r() - 0.5) * 16, len: 45 + r() * 75, w: 3.6, ph: r() * TAU, amp: 1 });
+    const cluster = (x0, x1, count, lMin, lMax) => {
+      for (let c = 0; c < count; c++) {
+        const cx = x0 + r() * (x1 - x0), n = 1 + Math.floor(r() * 3);
+        for (let j = 0; j < n; j++) mainKelp.push({ x: cx + (r() - 0.5) * 16, len: lMin + r() * (lMax - lMin), w: 3.6, ph: r() * TAU, amp: 1 });
+      }
+    };
+    cluster(200, 560, 6, 22, 44); cluster(560, 940, 22, 70, 140); cluster(960, 1250, 3, 30, 55); cluster(1290, 1590, 5, 50, 95);
+    const g = rng(22);
+    const blades = (x0, x1, n) => { for (let i = 0; i < n; i++) grass.push({ x: x0 + g() * (x1 - x0), len: 8 + g() * 9, w: 1.3, ph: g() * TAU, amp: 2.2 }); };
+    blades(60, 560, 70); blades(560, 940, 25); blades(940, 1250, 14);
+    const cr = rng(23);
+    for (let i = 0; i < 46; i++) {
+      const k = cr();
+      corals.push({ x: 950 + cr() * 320, kind: k < 0.45 ? 'branch' : k < 0.72 ? 'dome' : 'fan', s: 0.8 + cr() * 0.9, hue: [340, 18, 290, 45, 170][Math.floor(cr() * 5)], ph: cr() * TAU });
     }
-  }
-  const grass = [];
-  {
-    const r = rng(22);
-    for (let i = 0; i < 90; i++) grass.push({ x: 60 + r() * (W - 80), len: 8 + r() * 9, w: 1.3, ph: r() * TAU, amp: 2.2 });
+    const gp = rng(24);
+    for (let i = 0; i < 16; i++) glowPlants.push({ x: 1290 + gp() * 300, len: 14 + gp() * 20, ph: gp() * TAU });
+    for (let i = 0; i < 7; i++) jellies.push({ x: 1290 + gp() * 290, y: 250 + gp() * 130, ph: gp() * TAU, s: 0.8 + gp() * 0.6, sp: 0.15 + gp() * 0.2 });
   }
 
   // ---------- rocks ----------
@@ -195,6 +223,65 @@
       ctx.fillStyle = 'rgba(64,160,90,0.55)';
       ctx.beginPath(); ctx.ellipse(sx + rk.a * 0.15, baseY - rk.h * 0.85, rk.a * 0.45, rk.h * 0.16, 0.2, 0, TAU); ctx.fill();
     }
+  }
+
+  // ---------- reef and deep-sea life ----------
+  function branch(ctx, x, y, a, L, w, d, sway) {
+    const x2 = x + Math.cos(a) * L, y2 = y + Math.sin(a) * L;
+    ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke();
+    if (d > 0) {
+      branch(ctx, x2, y2, a - 0.55 + sway, L * 0.7, w * 0.72, d - 1, sway);
+      branch(ctx, x2, y2, a + 0.5 + sway, L * 0.7, w * 0.72, d - 1, sway);
+      if (d > 1) branch(ctx, x2, y2, a + sway * 0.5, L * 0.62, w * 0.7, d - 1, sway);
+    }
+  }
+  function drawCoral(ctx, c, sx, sy, t) {
+    const col = 'hsl(' + c.hue + ',72%,62%)', dark = 'hsl(' + c.hue + ',60%,38%)';
+    const sway = Math.sin(t * 0.9 + c.ph) * 0.05;
+    ctx.save(); ctx.translate(sx, sy); ctx.scale(c.s, c.s); ctx.lineCap = 'round';
+    if (c.kind === 'branch') {
+      ctx.strokeStyle = dark; branch(ctx, 0, 1, -Math.PI / 2, 7, 2.3, 2, sway);
+      ctx.strokeStyle = col; branch(ctx, 0, 1, -Math.PI / 2, 7, 1.5, 2, sway);
+    } else if (c.kind === 'dome') {
+      const g = ctx.createRadialGradient(-2, -6, 1, 0, -3, 9);
+      g.addColorStop(0, 'hsl(' + c.hue + ',80%,76%)'); g.addColorStop(1, dark);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 1, 8, 7, 0, Math.PI, TAU); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 0.5;
+      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse(0, 1, 8 - i * 1.8, 7 - i * 1.6, 0, Math.PI, TAU); ctx.stroke(); }
+    } else {
+      ctx.fillStyle = col; ctx.globalAlpha = 0.92; ctx.beginPath(); ctx.moveTo(0, 1); ctx.arc(0, 1, 10, Math.PI * 1.1 + sway, Math.PI * 1.9 + sway); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = dark; ctx.lineWidth = 0.4;
+      for (let i = 0; i < 7; i++) { const a = Math.PI * (1.15 + i * 0.12) + sway; ctx.beginPath(); ctx.moveTo(0, 1); ctx.lineTo(Math.cos(a) * 10, 1 + Math.sin(a) * 10); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+  function drawGlowPlant(ctx, g, sx, sy, t) {
+    const sw = Math.sin(t * 1.1 + g.ph) * 2;
+    ctx.strokeStyle = '#1b5d6e'; ctx.lineWidth = 0.9; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx + sw, sy - g.len * 0.5, sx + sw * 1.4, sy - g.len); ctx.stroke();
+    const bx = sx + sw * 1.4, by = sy - g.len, p = 0.7 + 0.3 * Math.sin(t * 2 + g.ph);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const rg = ctx.createRadialGradient(bx, by, 0, bx, by, 11);
+    rg.addColorStop(0, 'rgba(120,255,230,' + 0.7 * p + ')'); rg.addColorStop(0.25, 'rgba(60,220,210,' + 0.3 * p + ')'); rg.addColorStop(1, 'rgba(40,160,200,0)');
+    ctx.fillStyle = rg; ctx.fillRect(bx - 12, by - 12, 24, 24); ctx.restore();
+    ctx.fillStyle = 'rgba(210,255,248,0.95)'; ctx.beginPath(); ctx.arc(bx, by, 1.5, 0, TAU); ctx.fill();
+  }
+  function drawJelly(ctx, j, cam, t) {
+    const x = j.x + Math.sin(t * j.sp + j.ph) * 14 - cam.x, y = j.y + Math.sin(t * 0.8 + j.ph) * 7 - cam.y;
+    if (x < -24 || x > VW + 24 || y < -40 || y > VH + 40) return;
+    const pulse = 1 + Math.sin(t * 2.2 + j.ph) * 0.08;
+    ctx.save(); ctx.translate(x, y); ctx.scale(j.s, j.s); ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(150,200,255,0.4)'; ctx.lineWidth = 0.5;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath(); ctx.moveTo(i * 2.2, 2);
+      for (let k = 1; k <= 6; k++) ctx.lineTo(i * 2.2 + Math.sin(t * 2 + k * 0.9 + i + j.ph) * 1.6, 2 + k * 3.2);
+      ctx.stroke();
+    }
+    const g = ctx.createRadialGradient(0, -2, 1, 0, 0, 9);
+    g.addColorStop(0, 'rgba(200,245,255,0.7)'); g.addColorStop(1, 'rgba(120,120,255,0.18)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, 8 * pulse, 6.5 / pulse, 0, Math.PI, TAU);
+    for (let i = 4; i >= -4; i--) ctx.lineTo(i * 2 * pulse, 1.2 + (i % 2 ? 0.8 : 0));
+    ctx.closePath(); ctx.fill(); ctx.restore();
   }
 
   // ---------- hills / dunes ----------
@@ -341,6 +428,12 @@
       const y = OG.floorY(x) - cy; first ? ctx.moveTo(x - cx, y) : ctx.lineTo(x - cx, y); first = false;
     }
     ctx.strokeStyle = 'rgba(255,248,215,0.6)'; ctx.lineWidth = 0.9; ctx.stroke();
+    {
+      const a0 = tintAt(cam.x), a1 = tintAt(cam.x + VW / 2), a2 = tintAt(cam.x + VW);
+      const tg = ctx.createLinearGradient(0, 0, VW, 0);
+      [a0, a1, a2].forEach((a, i) => tg.addColorStop(i / 2, 'rgba(' + Math.round(a[0]) + ',' + Math.round(a[1]) + ',' + Math.round(a[2]) + ',' + Math.min(0.55, a[3] * 2.4).toFixed(3) + ')'));
+      traceFloor(ctx, cam); ctx.fillStyle = tg; ctx.fill();
+    }
     drawCaustics(ctx, cam, t);
     for (const s of speck) {
       const sx = s[0] - cx; if (sx < -1 || sx > VW + 1) continue;
@@ -353,8 +446,37 @@
       drawRock(ctx, rk, sx, OG.floorY(rk.x) + 1 - cy);
     }
     const base = (x) => OG.floorY(x) + 1.5;
+    for (const c of corals) { const sx = c.x - cx; if (sx < -16 || sx > VW + 16) continue; drawCoral(ctx, c, sx, base(c.x) - cy, t); }
     kelpList(ctx, grass, cx, cy, t, base, COLS.grass, false);
     kelpList(ctx, mainKelp, cx, cy, t, base, COLS.main, true);
+    for (const g of glowPlants) { const sx = g.x - cx; if (sx < -16 || sx > VW + 16) continue; drawGlowPlant(ctx, g, sx, base(g.x) - cy, t); }
+    for (const j of jellies) drawJelly(ctx, j, cam, t);
+  };
+
+  // the home raft (upgrade shop)
+  OG.RAFT_X = 150;
+  art.raft = function (ctx, cam, t) {
+    const sx = OG.RAFT_X - cam.x;
+    if (sx < -40 || sx > VW + 40) return;
+    const sy = SURF - cam.y + Math.sin(t * 1.6) * 0.5;
+    ctx.save(); ctx.translate(sx, sy);
+    for (let i = 0; i < 3; i++) {
+      const x = -17 + i * 11.5, g = ctx.createLinearGradient(0, -3, 0, 3);
+      g.addColorStop(0, '#c99a62'); g.addColorStop(1, '#8a5f34');
+      ctx.fillStyle = g; ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.roundRect(x, -3.2, 12, 6, 2.6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e6c38d'; ctx.beginPath(); ctx.ellipse(x + 1.8, 0, 1, 2, 0, 0, TAU); ctx.fill();
+    }
+    ctx.strokeStyle = '#d9c79a'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-17, -1); ctx.lineTo(17, -1); ctx.stroke();
+    ctx.fillStyle = '#6b4a2a'; ctx.fillRect(9, -20, 1.6, 17);
+    ctx.fillStyle = '#ff7a59'; ctx.beginPath(); ctx.moveTo(10.6, -20); ctx.lineTo(19.5, -17 + Math.sin(t * 4) * 0.7); ctx.lineTo(10.6, -14); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#6b4a2a'; ctx.fillRect(-6.4, -9.4, 1.4, 6.4);
+    ctx.fillStyle = '#ecdcae'; ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.roundRect(-13, -17, 14, 9.6, 1.6); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    OG.drawClam(ctx, sx - 6, sy - 9.6, 0.9, undefined, true);
+    OG.drawClam(ctx, sx + 2, sy - 2.2, 0.55, undefined, true);
+    OG.drawClam(ctx, sx + 5, sy - 2.2, 0.5, undefined, true);
   };
 
   art.surface = function (ctx, cam, t) {
@@ -377,6 +499,19 @@
   art.front = function (ctx, cam, t) {
     kelpList(ctx, fgKelp, camXl(cam, 1.35), camYl(cam, 1.35), t, () => FLOOR + 34, COLS.fg, true);
     drawSnow(ctx, cam, t);
+    const tn = tintAt(cam.x + VW / 2);
+    ctx.fillStyle = 'rgba(' + Math.round(tn[0]) + ',' + Math.round(tn[1]) + ',' + Math.round(tn[2]) + ',' + tn[3].toFixed(3) + ')';
+    ctx.fillRect(0, 0, VW, VH);
+    const lim = OG.depthLimit || H, ly = lim - cam.y;
+    if (lim < H - 1 && ly < VH + 40) { // water below your breath limit fades to dark
+      const hg = ctx.createLinearGradient(0, ly - 36, 0, ly);
+      hg.addColorStop(0, 'rgba(6,16,50,0)'); hg.addColorStop(1, 'rgba(6,16,50,0.62)');
+      ctx.fillStyle = hg; ctx.fillRect(0, ly - 36, VW, 36);
+      ctx.fillStyle = 'rgba(6,16,50,0.62)'; ctx.fillRect(0, ly, VW, VH);
+      ctx.strokeStyle = 'rgba(150,200,255,0.25)'; ctx.lineWidth = 0.6;
+      ctx.setLineDash([3, 4]); ctx.lineDashOffset = -t * 6;
+      ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(VW, ly); ctx.stroke(); ctx.setLineDash([]);
+    }
     const depth = clamp((cam.y + VH / 2 - SURF) / (H - SURF), 0, 1);
     ctx.fillStyle = 'rgba(3,14,34,' + (0.4 * depth).toFixed(3) + ')';
     ctx.fillRect(0, 0, VW, VH);
