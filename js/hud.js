@@ -60,7 +60,7 @@
       ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fill();
       const blink = G.fullFlash > 0 && Math.floor(t * 10) % 2 === 0;
       ctx.strokeStyle = blink ? '#ff8a8a' : 'rgba(255,255,255,0.32)'; ctx.lineWidth = 0.6; ctx.stroke();
-      if (G.pouch[i]) OG.drawItem(ctx, G.pouch[i], x, py + 2.8, G.pouch[i] === 'crab' ? 0.55 : 0.62, t);
+      if (G.pouch[i]) OG.drawItem(ctx, G.pouch[i], x, py + 2.8, G.pouch[i] === 'crab' || G.pouch[i] === 'lobster' ? 0.55 : 0.62, t);
     }
     // shells
     panel(ctx, VW - m - 36, m, 36, 16);
@@ -69,7 +69,7 @@
 
     // baby otters: filled = safe at the raft, half = following you
     for (let i = 0; i < G.pups.length; i++) {
-      const px = VW - m - 32 + i * 7.2, py = m + 24.5, st = G.pups[i].st;
+      const px = VW - m - 4 - (G.pups.length - 1 - i) * 7.2, py = m + 24.5, st = G.pups[i].st;
       ctx.beginPath(); ctx.arc(px, py, 2.6, 0, TAU);
       ctx.fillStyle = st === 2 ? '#ffb86b' : st === 1 ? 'rgba(255,184,107,0.5)' : 'rgba(255,255,255,0.14)'; ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 0.4; ctx.stroke();
@@ -99,9 +99,10 @@
     const W = OG.C.W, w = 100, h = 5, x0 = VW - 5 - w, y0 = VH - 9;
     const X = (x) => x0 + (x / W) * w;
     ctx.globalAlpha = 0.85; panel(ctx, x0 - 3, y0 - 3.5, w + 6, h + 7);
-    const cols = ['#8fdcf0', '#2f9a62', '#e0708f', '#2a3a8a'];
+    const cols = ['#8fdcf0', '#2f9a62', '#e0708f', '#8a7a4a', '#2a3a8a'];
     OG.BIOMES.forEach((bm, i) => { ctx.fillStyle = cols[i]; ctx.fillRect(X(i ? bm.x0 : 0), y0, X(bm.x1) - X(i ? bm.x0 : 0) + 0.3, h); });
     ctx.fillStyle = 'rgba(10,12,30,0.85)'; OG.caves.forEach((c) => ctx.fillRect(X(c.x0), y0 + 1.2, X(c.x1) - X(c.x0), h - 2.4));
+    ctx.fillStyle = 'rgba(0,10,40,0.6)'; OG.TRENCHES.forEach((tr) => ctx.fillRect(X(tr.c) - 1.6, y0 + h - 1.6, 3.2, 1.6));
     ctx.fillStyle = '#fff'; OG.RAFTS.forEach((rx) => ctx.fillRect(X(rx) - 0.5, y0 - 2.2, 1, 2.4));
     const px = X(G.ox || 0);
     ctx.fillStyle = '#ffb347'; ctx.strokeStyle = '#3a2114'; ctx.lineWidth = 0.5;
@@ -112,8 +113,8 @@
   // small always-on controls reminder in the bottom-left corner (changes with the input device)
   hud.strip = function (ctx, G, t) {
     if (G.device === 'touch') return;
-    const rows = [['movec', 'Swim'], ['boost', 'Boost'], ['action', G.actLabel || 'Crack shell'], ['help', 'Controls']];
-    const rh = 9.6, h = rows.length * rh + 3.4, w = 64, x0 = 5, y0 = VH - 5 - h;
+    const rows = [['movec', 'Swim'], ['boost', 'Boost'], ['action', G.actLabel || 'Crack shell'], ['throw', 'Throw snack'], ['help', 'Controls']];
+    const rh = 9.6, h = rows.length * rh + 3.4, w = 68, x0 = 5, y0 = VH - 5 - h;
     ctx.globalAlpha = 0.85; panel(ctx, x0, y0, w, h);
     rows.forEach((r, i) => {
       const cy = y0 + 2.4 + rh * i + rh / 2;
@@ -131,7 +132,7 @@
     ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 0.5; ctx.stroke();
     OG.drawGlyph(ctx, x - 5.5, by, G.device, 'action', 1);
     if (type === 'shop') OG.drawClam(ctx, x + 6.5, by + 3, 0.75, undefined, true);
-    else OG.drawItem(ctx, type, x + 6.5, by + 3.4, type === 'crab' ? 0.55 : 0.62, t);
+    else OG.drawItem(ctx, type, x + 6.5, by + 3.4, type === 'crab' || type === 'lobster' ? 0.55 : 0.62, t);
   };
 
   // timing ring for cracking: shrinking ring should meet the fixed target ring
@@ -209,11 +210,11 @@
     text(ctx, 'Controls', VW / 2, 20, 10, '#fff4cf', 'center');
     const d = G.device;
     const rows = d === 'pad'
-      ? [['move', 'Swim'], ['look', 'Look around'], ['boost', 'Boost (RT, LT, B or bumpers)'], ['action', 'Crack a shell / open the shop'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']]
+      ? [['move', 'Swim'], ['look', 'Look around'], ['boost', 'Boost (RT, LT, B or bumpers)'], ['action', 'Crack a shell / open the shop'], ['throw', 'Throw a snack at a predator'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']]
       : d === 'touch'
         ? [['move', 'Swim: drag on the left'], ['boost', 'Boost: yellow button'], ['action', 'Crack a shell: shell button']]
-        : [['move', 'Swim'], ['mouseswim', 'Hold to swim toward the mouse'], ['boost', 'Boost'], ['action', 'Crack a shell / open the shop'], ['mouseact', 'Same, with the mouse'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']];
-    const y0 = 34, rh = d === 'pad' ? 13 : 11.6;
+        : [['move', 'Swim'], ['mouseswim', 'Hold to swim toward the mouse'], ['boost', 'Boost'], ['action', 'Crack a shell / open the shop'], ['mouseact', 'Same, with the mouse'], ['throw', 'Throw a snack at a predator'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']];
+    const y0 = 33, rh = d === 'touch' ? 13 : 10.3;
     rows.forEach((r, i) => {
       const y = y0 + i * rh;
       OG.drawGlyph(ctx, 68, y, d, r[0], 1.25);
@@ -223,8 +224,8 @@
     ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(40, ty - 5, 240, 0.5);
     const tips = [
       'Collect food, then crack it open at the surface. Tap when the rings match!',
-      'A full belly makes you fast and sparkly. Spend shells at the raft to dive deeper.',
-      'Find the baby otters and bring them home. Hide in the kelp from the shark!',
+      'Big air bubbles refill your breath. Crabs are shy: swim slowly to sneak up!',
+      'Rescue baby otters! Hide in kelp from sharks, or throw a snack to shoo them.',
     ];
     tips.forEach((tp, i) => text(ctx, tp, VW / 2, ty + 3 + i * 8, 5.2, '#cfeaff', 'center'));
     const gw = OG.glyphW(d, 'help', 1) || OG.glyphW(d, 'pause', 1);
@@ -234,7 +235,7 @@
   };
 
   // ---------- raft shop ----------
-  const SHOP = { x: 58, y0: 37, rh: 21, w: 204, h: 19 };
+  const SHOP = { x: 58, y0: 35, rh: 17.4, w: 204, h: 15.6 };
   hud.shopRow = (i) => ({ x: SHOP.x, y: SHOP.y0 + i * SHOP.rh, w: SHOP.w, h: SHOP.h });
   function upIcon(ctx, id, x, y) {
     ctx.save(); ctx.translate(x, y);
@@ -249,6 +250,10 @@
       ctx.fillStyle = '#c28a4f'; ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 0.6;
       ctx.beginPath(); ctx.moveTo(-2.4, -3.8); ctx.quadraticCurveTo(-5.4, 0.5, -3.8, 3.8); ctx.lineTo(3.8, 3.8); ctx.quadraticCurveTo(5.4, 0.5, 2.4, -3.8); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#e2b677'; ctx.fillRect(-2.8, -4.4, 5.6, 1.6);
+    } else if (id === 'net') {
+      ctx.strokeStyle = '#d9c79a'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-4.6, 4.4); ctx.lineTo(-1, -0.4); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(1.6, -1.8, 3.6, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 0.35; ctx.beginPath(); ctx.moveTo(-1.5, -4); ctx.lineTo(4.6, 0.6); ctx.moveTo(1.6, -5.4); ctx.lineTo(1.6, 1.8); ctx.moveTo(-1.9, -1.8); ctx.lineTo(5.1, -1.8); ctx.stroke();
     } else {
       OG.drawStone(ctx, 0, 1.6, 0.85);
       OG.drawClam(ctx, 0, -1.6, 0.6, undefined, true);
@@ -262,7 +267,7 @@
     OG.drawClam(ctx, 236, 24, 0.85, undefined, true);
     text(ctx, String(G.shells), 262, 23.4, 8.5, '#ffe28a', 'right');
     OG.UPS.forEach((u, i) => {
-      const r = hud.shopRow(i), lvl = G.up[u.id], max = lvl >= 4, cost = max ? 0 : u.cost[lvl - 1];
+      const r = hud.shopRow(i), lvl = G.up[u.id], max = lvl >= u.max, cost = max ? 0 : u.cost[lvl - 1];
       const sel = G.sel === i, can = !max && G.shells >= cost;
       const flash = G.shopFlash > 0 && G.shopRow === i ? G.shopFlash : 0;
       rr(ctx, r.x, r.y, r.w, r.h, 3.5);
@@ -270,7 +275,7 @@
       if (sel) { ctx.strokeStyle = 'rgba(255,240,170,0.85)'; ctx.lineWidth = 0.8; ctx.stroke(); }
       upIcon(ctx, u.id, r.x + 11, r.y + r.h / 2);
       text(ctx, u.name, r.x + 23, r.y + r.h / 2 + 0.3, 6.2, '#fff', 'left');
-      for (let k = 0; k < 4; k++) {
+      for (let k = 0; k < u.max; k++) {
         const px = r.x + 92 + k * 6.6, py = r.y + r.h / 2;
         ctx.beginPath(); ctx.arc(px, py, 2.2, 0, TAU);
         ctx.fillStyle = k < lvl ? '#ffd84a' : 'rgba(255,255,255,0.15)'; ctx.fill();
@@ -284,8 +289,8 @@
       }
     });
     const su = OG.UPS[G.sel], sl = G.up[su.id];
-    const msg = G.shopMsgT > 0 ? G.shopMsg : sl >= 4 ? 'All done!' : su.desc[sl - 1];
-    text(ctx, msg, VW / 2, 130, 5.8, G.shopMsgT > 0 ? '#ffb7a3' : '#dff3ff', 'center');
+    const msg = G.shopMsgT > 0 ? G.shopMsg : sl >= su.max ? 'All done!' : su.desc[sl - 1];
+    text(ctx, msg, VW / 2, 129, 5.8, G.shopMsgT > 0 ? '#ffb7a3' : '#dff3ff', 'center');
     // footer
     const items = [['movec', 'Choose'], ['action', 'Buy'], ['pause', 'Close']];
     let total = -6; items.forEach((it) => { total += OG.glyphW(G.device, it[0], 1) + 3 + tw(ctx, it[1], 5) + 6; });

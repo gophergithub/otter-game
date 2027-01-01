@@ -62,5 +62,9 @@
     bubble() { tone(450 + Math.random() * 350, 0.08, 'sine', 0.05, 900); },
     warn() { tone(320, 0.11, 'square', 0.06, 260); },
     sparkle() { tone(1400, 0.1, 'sine', 0.06, 2000); },
+    throw() { noise(0.12, 0.2, 2400); tone(420, 0.14, 'triangle', 0.1, 260); },
+    thunk() { tone(150, 0.12, 'square', 0.12, 70); noise(0.08, 0.3, 1200); tone(880, 0.16, 'triangle', 0.08, 1320, 0.06); },
+    air() { for (let i = 0; i < 4; i++) tone(500 + i * 120, 0.1, 'sine', 0.1, 900 + i * 120, i * 0.06); noise(0.3, 0.12, 700, 0.05); },
+    chest() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.22, 'triangle', 0.13, null, i * 0.07)); },
   };
 })();

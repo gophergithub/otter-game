@@ -12,13 +12,13 @@
   const inp = (OG.input = {
     x: 0, y: 0, lookX: 0, lookY: 0, moveStrength: 0, source: 'none',
     boost: false, action: false,
-    actionPressed: false, boostPressed: false, clickPressed: false,
+    actionPressed: false, boostPressed: false, clickPressed: false, throwPressed: false,
     pausePressed: false, fsPressed: false, anyPressed: false, helpPressed: false, mouseMoved: false, mouse: null,
     device: 'kb', padConnected: false, padEvent: null,
   });
 
   const keys = {};
-  const pq = { action: false, boost: false, click: false, pause: false, fs: false, any: false, help: false };
+  const pq = { throw: false, action: false, boost: false, click: false, pause: false, fs: false, any: false, help: false };
   const mouse = { x: 0, y: 0, down: false };
   inp.mouse = mouse;
   let mouseMovedFlag = false;
@@ -31,6 +31,7 @@
       pq.any = true;
       if (e.code === 'KeyE' || e.code === 'Enter') pq.action = true;
       if (e.code === 'Space') pq.boost = true;
+      if (e.code === 'KeyQ' || e.code === 'KeyR') pq.throw = true;
       if (e.code === 'Escape' || e.code === 'KeyP') pq.pause = true;
       if (e.code === 'KeyF') pq.fs = true;
       if (e.code === 'KeyH' || e.code === 'F1') pq.help = true;
@@ -135,7 +136,7 @@
       x, y, lx, ly,
       boost: held(1) || held(6) || held(7) || held(4) || held(5),
       boostEdge: edge(1) || edge(6) || edge(7),
-      actionEdge: edge(0) || edge(2),
+      actionEdge: edge(0), throwEdge: edge(2),
       startEdge: edge(9), backEdge: edge(8), helpEdge: edge(3),
       anyEdge: now.some((v, i) => v && !prev[i]),
       active: Math.hypot(x, y) > 0.05 || now.some(Boolean),
@@ -158,9 +159,9 @@
 
   // ---------- per-frame ----------
   inp.update = function () {
-    inp.actionPressed = pq.action; inp.boostPressed = pq.boost; inp.clickPressed = pq.click;
+    inp.throwPressed = pq.throw; inp.actionPressed = pq.action; inp.boostPressed = pq.boost; inp.clickPressed = pq.click;
     inp.pausePressed = pq.pause; inp.fsPressed = pq.fs; inp.anyPressed = pq.any; inp.helpPressed = pq.help;
-    pq.action = pq.boost = pq.click = pq.pause = pq.fs = pq.any = pq.help = false;
+    pq.throw = pq.action = pq.boost = pq.click = pq.pause = pq.fs = pq.any = pq.help = false;
     inp.mouseMoved = mouseMovedFlag; mouseMovedFlag = false;
 
     let kx = 0, ky = 0;
@@ -188,6 +189,7 @@
       boost = boost || pad.boost;
       if (pad.boostEdge) inp.boostPressed = true;
       if (pad.actionEdge) inp.actionPressed = true;
+      if (pad.throwEdge) inp.throwPressed = true;
       if (pad.startEdge) inp.pausePressed = true;
       if (pad.backEdge) inp.fsPressed = true;
       if (pad.helpEdge) inp.helpPressed = true;

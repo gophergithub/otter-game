@@ -85,6 +85,7 @@
     if (type === 'clam') OG.drawClam(ctx, x, y, s, t);
     else if (type === 'oyster') OG.drawClam(ctx, x, y, s, t, 'oyster');
     else if (type === 'urchin') OG.drawUrchin(ctx, x, y, s, t);
+    else if (type === 'lobster') OG.fauna.lobster(ctx, x, y, s * 0.8, t, 0, 0.4);
     else OG.drawCrab(ctx, x, y, s, t, 0, 0.4);
   };
 
@@ -158,6 +159,7 @@
     movec: { pad: ['LS'], kb: ['k:WASD'], touch: ['tstick'] },
     boost: { pad: ['RT'], kb: ['k:Space'], touch: ['tboost'] },
     action: { pad: ['A'], kb: ['k:E'], touch: ['tact'] },
+    throw: { pad: ['X'], kb: ['k:Q'], touch: [] },
     back: { pad: ['B'], kb: ['k:Esc'], touch: [] },
     pause: { pad: ['Start'], kb: ['k:Esc'], touch: [] },
     help: { pad: ['Y'], kb: ['k:H'], touch: [] },
