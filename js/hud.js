@@ -76,6 +76,7 @@
       if (st) { ctx.fillStyle = '#5a3620'; ctx.beginPath(); ctx.arc(px - 0.9, py - 0.3, 0.4, 0, TAU); ctx.arc(px + 0.9, py - 0.3, 0.4, 0, TAU); ctx.fill(); }
     }
     if (G.state === 'play') hud.strip(ctx, G, t);
+    if (G.state === 'play') hud.minimap(ctx, G, t);
     // biome banner
     if (G.bannerT > 0 && G.banner) {
       const a = Math.max(0, Math.min(1, G.bannerT / 0.8, (3.4 - G.bannerT) / 0.5));
@@ -91,6 +92,21 @@
       text(ctx, G.toast, VW / 2, 14.3, 5.6, '#fff', 'center');
       ctx.globalAlpha = 1;
     }
+  };
+
+  // a thin map of the whole sea: biomes, caves, rafts and you
+  hud.minimap = function (ctx, G, t) {
+    const W = OG.C.W, w = 100, h = 5, x0 = VW - 5 - w, y0 = VH - 9;
+    const X = (x) => x0 + (x / W) * w;
+    ctx.globalAlpha = 0.85; panel(ctx, x0 - 3, y0 - 3.5, w + 6, h + 7);
+    const cols = ['#8fdcf0', '#2f9a62', '#e0708f', '#2a3a8a'];
+    OG.BIOMES.forEach((bm, i) => { ctx.fillStyle = cols[i]; ctx.fillRect(X(i ? bm.x0 : 0), y0, X(bm.x1) - X(i ? bm.x0 : 0) + 0.3, h); });
+    ctx.fillStyle = 'rgba(10,12,30,0.85)'; OG.caves.forEach((c) => ctx.fillRect(X(c.x0), y0 + 1.2, X(c.x1) - X(c.x0), h - 2.4));
+    ctx.fillStyle = '#fff'; OG.RAFTS.forEach((rx) => ctx.fillRect(X(rx) - 0.5, y0 - 2.2, 1, 2.4));
+    const px = X(G.ox || 0);
+    ctx.fillStyle = '#ffb347'; ctx.strokeStyle = '#3a2114'; ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.arc(px, y0 + h / 2, 2.3, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 1;
   };
 
   // small always-on controls reminder in the bottom-left corner (changes with the input device)

@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.4.0';
+  OG.VERSION = '0.5.0';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -51,7 +51,7 @@
   const applyUps = () => { G.cap = 2 + G.up.pouch; OG.depthLimit = DEPTH[G.up.breath]; };
   const crackP = () => { const l = G.up.crack - 1; return { dur: 1.25 + 0.15 * l, pw: 2.2 + 0.5 * l, gw: 5.5 + 0.8 * l }; };
   // ---------- baby otters hiding around the sea (st: 0 hiding, 1 following you, 2 safe at the raft) ----------
-  G.pups = [420, 700, 860, 1100, 1480].map((x, i) => ({ hx: x, hy: OG.floorY(x) - 7, x, y: OG.floorY(x) - 7, st: 0, ph: i * 1.7, face: i % 2 ? -1 : 1 }));
+  G.pups = [760, 1910, 3080, 3900, 4420].map((x, i) => ({ hx: x, hy: OG.floorY(x) - 7, x, y: OG.floorY(x) - 7, st: 0, raft: 0, ph: i * 1.7, face: i % 2 ? -1 : 1 }));
   G.follow = []; G.immune = 0; G.hidden = false; G.sharkHinted = false; G.hideHinted = false;
   const homeCount = () => G.pups.filter((p) => p.st === 2).length;
   const SAVE_KEY = 'otter.save.v1';
@@ -73,17 +73,26 @@
   let trailT = 0, breathT = 2;
   const ventTimers = OG.vents.map(() => Math.random());
 
-  // ---------- food in the world ----------
+  // ---------- food in the world (spread out: you have to go looking) ----------
   const items = [];
   {
-    let s = 99;
-    const r = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+    let sd = 99;
+    const r = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; };
     const mk = (type, x) => ({ type, x, home: x, y: OG.floorY(x) - TYPES[type].lift, alive: true, respawn: 0, ph: r() * TAU, tx: x, wait: r() * 3, dir: 1, moving: false });
-    for (let i = 0; i < 28; i++) items.push(mk('clam', 230 + r() * (W - 280)));
-    OG.rocks.slice(0, 10).forEach((rk, i) => items.push(mk('urchin', rk.x + (i % 2 ? 1 : -1) * (rk.a + 4))));
-    for (let i = 0; i < 6; i++) items.push(mk('crab', 260 + r() * (W - 320)));
-    for (let i = 0; i < 7; i++) items.push(mk('oyster', 960 + r() * 310));
-    for (let i = 0; i < 6; i++) items.push(mk('oyster', 1300 + r() * 270));
+    // scatter n items of a type across [a, b], keeping a gap between neighbours; caves only when asked
+    const scatter = (type, a, b, n, gap, cave) => {
+      for (let k = 0, tries = 0; k < n && tries < n * 40; tries++) {
+        const x = a + r() * (b - a);
+        if (!cave && OG.nearCave(x)) continue;
+        if (items.some((it) => it.type === type && Math.abs(it.x - x) < gap)) continue;
+        items.push(mk(type, x)); k++;
+      }
+    };
+    scatter('clam', 230, 1130, 11, 70); scatter('clam', 1180, 2240, 13, 70); scatter('clam', 2290, 3340, 11, 70); scatter('clam', 3390, 4760, 12, 70);
+    OG.rocks.filter((rk, i) => i % 2 === 0 && rk.x > 250).slice(0, 14).forEach((rk, i) => items.push(mk('urchin', rk.x + (i % 2 ? 1 : -1) * (rk.a + 4))));
+    scatter('crab', 260, 1130, 3, 120); scatter('crab', 1180, 2240, 3, 120); scatter('crab', 2290, 3340, 2, 120); scatter('crab', 3390, 4760, 2, 120);
+    scatter('oyster', 2300, 3330, 5, 110); scatter('oyster', 3400, 4750, 6, 110);
+    OG.caves.forEach((c, i) => scatter('oyster', c.x0 + [120, 230, 330][i], c.x1 - 25, [2, 3, 3][i], 40, true));
   }
 
   // ---------- effects ----------
@@ -172,13 +181,34 @@
     else if (c.ringT >= P.dur) judge(-99, true);
   }
 
-  // ---------- the shark: patrols the kelp forest and reef, loses you if you hide in kelp ----------
-  const shark = { x: 820, y: 220, vx: 0, vy: 0, face: 1, state: 'patrol', tx: 900, ty: 230, cool: 0 };
+  // ---------- sharks (each patrols a zone), cave eels (a fixed rhythm to learn), baby otters ----------
+  const mkShark = (x, z0, z1) => ({ x, y: 220, vx: 0, vy: 0, face: 1, state: 'patrol', tx: x, ty: 230, cool: 0, z0, z1 });
+  const sharks = [mkShark(1500, 1200, 2240), mkShark(2800, 2300, 3300)];
+  const shark = sharks[0];
+  const EEL_CYC = {
+    kelp: { safe: 2.8, warn: 1.0, strike: 0.25, hold: 0.55, retract: 0.55 },
+    reef: { safe: 2.1, warn: 0.9, strike: 0.22, hold: 0.5, retract: 0.5 },
+    deep: { safe: 1.6, warn: 0.8, strike: 0.2, hold: 0.45, retract: 0.4 },
+  };
+  const eels = [];
+  OG.caves.forEach((c, ci) => {
+    const cyc = EEL_CYC[c.id], P = cyc.safe + cyc.warn + cyc.strike + cyc.hold + cyc.retract;
+    const xs = c.id === 'kelp' ? [c.x0 + 50] : c.id === 'reef' ? [c.x0 + 55, c.x0 + 190] : [c.x0 + 60, c.x0 + 170, c.x0 + 290];
+    xs.forEach((x, k) => eels.push({ x, cyc, P, off: (k * P) / xs.length + ci * 0.7, L: 0, st: 'safe', last: 'safe', full: c.hp - 2 }));
+  });
+  function eelPhase(e) {
+    const c = e.cyc; let tt = (G.t + e.off) % e.P;
+    if (tt < c.safe) return ['safe', 0];
+    tt -= c.safe; if (tt < c.warn) return ['warn', 4 + 9 * Math.min(1, (tt / c.warn) * 5)];
+    tt -= c.warn; if (tt < c.strike) { const u = tt / c.strike; return ['strike', 13 + (e.full - 13) * (1 - (1 - u) * (1 - u))]; }
+    tt -= c.strike; if (tt < c.hold) return ['hold', e.full];
+    tt -= c.hold; return ['retract', e.full * (1 - tt / c.retract)];
+  }
   const trail = []; let trailS = 0;
-  function pickTarget(away) {
-    const s = shark;
-    s.tx = away ? clamp(s.x + Math.sign(s.x - otter.x || 1) * 220, 580, 1260) : 580 + Math.random() * 680;
+  function pickTarget(s, away) {
+    s.tx = away ? clamp(s.x + Math.sign(s.x - otter.x || 1) * 220, s.z0, s.z1) : s.z0 + Math.random() * (s.z1 - s.z0);
     s.ty = Math.min(150 + Math.random() * 190, OG.floorY(s.tx) - 30);
+    const sl = OG.slabTop(s.tx); if (sl !== null) s.ty = Math.min(s.ty, sl - 22);
   }
   function hiddenInKelp() {
     for (const k of OG.kelpStalks) {
@@ -186,44 +216,58 @@
     }
     return false;
   }
-  function bonk(dx) {
-    const o = otter, s = shark, inp = OG.input;
-    G.immune = 3; s.state = 'patrol'; s.cool = 7; pickTarget(true);
-    const lost = Math.min(2, G.pouch.length); G.pouch.length -= lost;
-    for (const p of G.follow) { p.st = 0; p.x = p.hx; p.y = p.hy; spark(o.x, o.y, 6, '#ffb86b', 18); }
-    G.follow.length = 0;
+  function bonk(dx, maxLose, s) {
+    const o = otter, inp = OG.input;
+    G.immune = 3;
+    if (s) { s.state = 'patrol'; s.cool = 7; pickTarget(s, true); }
+    G.pouch.length -= Math.min(maxLose, G.pouch.length);
     o.vx = Math.sign(dx || 1) * 110; o.vy = -30;
     floater('Oops!', o.x, o.y - 16, '#ffb7a3', 7); OG.audio.miss(); inp.rumble(0.5, 0.8, 250);
     for (let i = 0; i < 8; i++) addBubble(o.x + (Math.random() - 0.5) * 10, o.y + (Math.random() - 0.5) * 6, 0.6 + Math.random(), 18 + Math.random() * 12);
   }
-  function updateWorldLife(dt, playing) {
-    const o = otter, inp = OG.input, s = shark;
-    G.hidden = playing && !crack.active && hiddenInKelp();
-    if (G.hidden && !G.hideHinted) { G.hideHinted = true; toast('Hidden in the kelp!'); }
-    if (G.immune > 0) G.immune -= dt;
+  function updateShark(s, dt, playing) {
+    const o = otter, inp = OG.input;
     if (s.cool > 0) s.cool -= dt;
-    // trail for pups to follow
-    trailS -= dt; if (trailS <= 0) { trailS = 0.05; trail.push({ x: o.x, y: o.y, face: o.face }); if (trail.length > 160) trail.shift(); }
-    // shark
     const dx = o.x - s.x, dy = o.y - s.y, d = Math.hypot(dx, dy);
-    const visible = playing && o.y > SURF + 10 && !G.hidden && G.immune <= 0;
+    const inZone = o.x > s.z0 - 40 && o.x < s.z1 + 40;
+    const visible = playing && o.y > SURF + 10 && !G.hidden && G.immune <= 0 && OG.roofY(o.x) === null && inZone;
     let tx = s.tx, ty = s.ty, sp = 30;
     if (s.state === 'chase') {
-      if (!visible || d > 170) { s.state = 'patrol'; s.cool = 4; pickTarget(false); floater('?', s.x, s.y - 18, '#ffffff', 9); }
+      if (!visible || d > 170) { s.state = 'patrol'; s.cool = 4; pickTarget(s, false); floater('?', s.x, s.y - 18, '#ffffff', 9); }
       else { tx = o.x; ty = o.y; sp = 50; }
     } else {
-      if (visible && d < 95 && s.cool <= 0 && o.x > 540 && o.x < 1340) {
+      if (visible && d < 95 && s.cool <= 0) {
         s.state = 'chase'; OG.audio.warn(); inp.rumble(0.3, 0.3, 150);
         if (!G.sharkHinted) { G.sharkHinted = true; toast('A shark! Hide in the kelp'); }
       }
-      if (Math.hypot(s.tx - s.x, s.ty - s.y) < 6) pickTarget(false);
+      if (Math.hypot(s.tx - s.x, s.ty - s.y) < 6) pickTarget(s, false);
     }
     const a = Math.atan2(ty - s.y, tx - s.x), k = Math.min(1, dt * 3);
     s.vx += (Math.cos(a) * sp - s.vx) * k; s.vy += (Math.sin(a) * sp - s.vy) * k;
-    s.x = clamp(s.x + s.vx * dt, 540, 1340); s.y = clamp(s.y + s.vy * dt, SURF + 70, OG.floorY(s.x) - 14);
+    s.x = clamp(s.x + s.vx * dt, s.z0, s.z1);
+    let ymax = OG.floorY(s.x) - 14; const sl = OG.slabTop(s.x); if (sl !== null) ymax = Math.min(ymax, sl - 14);
+    s.y = clamp(s.y + s.vy * dt, Math.min(SURF + 70, ymax - 2), ymax);
     if (Math.abs(s.vx) > 4) s.face = s.vx > 0 ? 1 : -1;
-    if (s.state === 'chase' && d < 13 && G.immune <= 0 && playing) bonk(dx);
-    // pups
+    if (s.state === 'chase' && d < 13 && G.immune <= 0 && playing) bonk(dx, 2, s);
+  }
+  function updateWorldLife(dt, playing) {
+    const o = otter, inp = OG.input;
+    G.hidden = playing && !crack.active && hiddenInKelp();
+    if (G.hidden && !G.hideHinted) { G.hideHinted = true; toast('Hidden in the kelp!'); }
+    if (G.immune > 0) G.immune -= dt;
+    trailS -= dt; if (trailS <= 0) { trailS = 0.05; trail.push({ x: o.x, y: o.y, face: o.face }); if (trail.length > 160) trail.shift(); }
+    for (const s of sharks) updateShark(s, dt, playing);
+    for (const e of eels) {
+      const [st, L] = eelPhase(e); e.st = st; e.L = L;
+      if (st !== e.last) {
+        if (playing && Math.abs(o.x - e.x) < 150) {
+          if (st === 'warn') OG.audio.warn();
+          if (st === 'strike') { OG.audio.splash(); inp.rumble(0.1, 0.4, 80); }
+        }
+        e.last = st;
+      }
+      if (playing && L > 10 && G.immune <= 0 && Math.abs(o.x - e.x) < 8.5 && o.y > OG.floorY(e.x) - L - 4) bonk(o.x - e.x, 1, null);
+    }
     G.pups.forEach((p) => { p.ph += dt * (p.st === 1 ? 6 : 1.4); });
     for (const p of G.pups) {
       if (p.st === 0 && playing && Math.hypot(o.x - p.x, o.y - p.y) < 15) {
@@ -237,7 +281,7 @@
     });
     if (playing && G.nearRaft && G.follow.length) {
       const n = G.follow.length;
-      for (const p of G.follow) { p.st = 2; spark(p.x, SURF, 10, '#ffe28a', 22); floater('+5', p.x, SURF - 10, '#ffe28a', 7); }
+      for (const p of G.follow) { p.st = 2; p.raft = G.raftIdx; spark(p.x, SURF, 10, '#ffe28a', 22); floater('+5', p.x, SURF - 10, '#ffe28a', 7); }
       G.follow.length = 0; G.shells += 5 * n; save(); OG.audio.perfect(); OG.audio.sparkle(); inp.rumble(0.3, 0.6, 200);
       if (homeCount() === G.pups.length) { G.banner = { name: 'Otter family complete!', sub: 'Everyone is home safe' }; G.bannerT = 4; G.bannerAt = G.t; }
       else toast(n > 1 ? 'Pups are safe at the raft!' : 'Pup is safe at the raft!');
@@ -330,7 +374,9 @@
     if (playing && G.hintT > 0) G.hintT -= dt;
     if (G.fullFlash > 0) G.fullFlash -= dt;
 
-    G.nearRaft = Math.abs(o.x - OG.RAFT_X) < 26 && o.y <= SURF + 6;
+    G.raftIdx = OG.RAFTS.findIndex((rx) => Math.abs(o.x - rx) < 26);
+    G.nearRaft = G.raftIdx >= 0 && o.y <= SURF + 6;
+    G.ox = o.x;
     G.actLabel = crack.active ? 'Tap!' : G.nearRaft ? 'Shop' : 'Crack shell';
     G.actDim = !crack.active && !G.nearRaft && G.pouch.length === 0;
     if (playing && G.nearRaft && !crack.active && inp.actionPressed) { G.state = 'shop'; G.navPrev = 0; G.toastT = 0; OG.audio.ui(); return; }
@@ -365,6 +411,13 @@
       if (playing && G.limitT <= 0) { G.limitT = 8; toast('Too deep! Get Deep Breath at the raft'); }
     }
     if (G.limitT > 0) G.limitT -= dt;
+    const rb = OG.roofY(o.x);   // cave roof: you can swim under or over the rock, never through it
+    if (rb !== null) {
+      const top = OG.slabTop(o.x);
+      if (o.y < rb + 9 && o.y > top - 6) {
+        if (o.y - (top - 6) < rb + 9 - o.y) { o.y = top - 6; if (o.vy > 0) o.vy = 0; } else { o.y = rb + 9; if (o.vy < 0) o.vy = 0; }
+      }
+    }
     if (crack.active) { o.vx = o.vy = 0; o.y += (SURF - 2.5 - o.y) * Math.min(1, dt * 6); }
     if ((prevY > SURF) !== (o.y > SURF) && Math.abs(o.vy) > 14) {
       droplets(o.x, SURF - 1, 14); OG.audio.splash(); inp.rumble(0.15, 0.1, 60);
@@ -403,6 +456,12 @@
           G.bannerT = 3.4; G.bannerAt = G.t; if (!first) OG.audio.sparkle();
         }
       }
+    }
+
+    {
+      const inCave = OG.roofY(o.x) !== null && o.y > OG.roofY(o.x) - 2;
+      if (playing && inCave && !G.inCave) { G.banner = { name: 'Hidden Cave', sub: 'Watch the eel, then swim past!' }; G.bannerT = 3.4; G.bannerAt = G.t; OG.audio.sparkle(); }
+      G.inCave = inCave;
     }
 
     // bubbles: boost trail, breath, seafloor vents
@@ -453,7 +512,7 @@
         const def = TYPES[it.type];
         if (Math.abs(o.x - it.x) < def.r && Math.abs(o.y - (it.y - 3)) < def.r + 2) {
           if (G.pouch.length < G.cap) {
-            G.pouch.push(it.type); it.alive = false; it.respawn = G.t + 35 + Math.random() * 20;
+            G.pouch.push(it.type); it.alive = false; it.respawn = G.t + 60 + Math.random() * 40;
             OG.audio.collect(); inp.rumble(0.2, 0.2, 60); spark(it.x, it.y - 3, 10, '#ffffff', 20);
           } else if (G.fullFlash <= 0) { G.fullFlash = 0.8; OG.audio.full(); }
         }
@@ -487,7 +546,15 @@
     }
   }
   function drawLife(t) {
-    let homeI = 0;
+    for (const e of eels) {
+      const sx = e.x - cam.x; if (sx < -30 || sx > VW + 30) continue;
+      const by = OG.floorY(e.x) - cam.y;
+      ctx.fillStyle = '#39404f'; ctx.beginPath(); ctx.ellipse(sx, by + 1, 11, 6, 0, Math.PI, TAU); ctx.fill();
+      ctx.fillStyle = '#080b16'; ctx.beginPath(); ctx.ellipse(sx, by - 1, 5.5, 2.4, 0, 0, TAU); ctx.fill();
+      OG.drawEel(ctx, sx, by - 1, e.L, t, e.st);
+      ctx.fillStyle = '#4a5363'; ctx.beginPath(); ctx.ellipse(sx, by - 1, 6.4, 2.8, 0, 0, Math.PI); ctx.fill();
+    }
+    const homeN = OG.RAFTS.map(() => 0);
     for (const p of G.pups) {
       if (p.st === 0) {
         const sx = p.x - cam.x, sy = p.y - cam.y; if (sx < -20 || sx > VW + 20) continue;
@@ -496,19 +563,21 @@
         ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(sx, sy - 13 + b, 3.6, 0, TAU); ctx.fill();
         ctx.fillStyle = '#4a6a8a'; ctx.font = 'bold 5.6px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', sx, sy - 12.6 + b);
       } else if (p.st === 1) {
-        const sx = p.x - cam.x, sy = p.y - cam.y;
-        OG.drawPup(ctx, sx, sy, p.face, t, p.ph, true);
+        OG.drawPup(ctx, p.x - cam.x, p.y - cam.y, p.face, t, p.ph, true);
       } else {
-        const sx = OG.RAFT_X - 12 + homeI * 6.4 - cam.x, sy = SURF - 5 + Math.sin(t * 1.6) * 0.5 - cam.y; homeI++;
-        if (sx > -10 && sx < VW + 10) OG.drawPup(ctx, sx, sy, homeI % 2 ? 1 : -1, t, p.ph, false);
+        const i = homeN[p.raft]++;
+        const sx = OG.RAFTS[p.raft] - 12 + i * 6.4 - cam.x, sy = SURF - 5 + Math.sin(t * 1.6) * 0.5 - cam.y;
+        if (sx > -10 && sx < VW + 10) OG.drawPup(ctx, sx, sy, i % 2 ? 1 : -1, t, p.ph, false);
       }
     }
-    const s = shark, sx = s.x - cam.x, sy = s.y - cam.y;
-    if (sx > -40 && sx < VW + 40 && sy > -30 && sy < VH + 30) {
-      OG.drawShark(ctx, sx, sy, s.face, t, s.state === 'chase');
-      if (s.state === 'chase') {
-        ctx.fillStyle = '#ff6a5a'; ctx.beginPath(); ctx.arc(sx, sy - 22, 3.4, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 5.4px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', sx, sy - 21.8);
+    for (const s of sharks) {
+      const sx = s.x - cam.x, sy = s.y - cam.y;
+      if (sx > -40 && sx < VW + 40 && sy > -30 && sy < VH + 30) {
+        OG.drawShark(ctx, sx, sy, s.face, t, s.state === 'chase');
+        if (s.state === 'chase') {
+          ctx.fillStyle = '#ff6a5a'; ctx.beginPath(); ctx.arc(sx, sy - 22, 3.4, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 5.4px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', sx, sy - 21.8);
+        }
       }
     }
   }
@@ -572,6 +641,7 @@
     ctx.setTransform(S, 0, 0, S, 0, 0);
     OG.art.back(ctx, cam, t);
     OG.art.main(ctx, cam, t);
+    OG.art.caveBack(ctx, cam, t);
     OG.art.raft(ctx, cam, t);
     drawItems(t);
     drawLife(t);
@@ -580,6 +650,7 @@
     drawCrackWorld(t, pos.sx, pos.sy);
     drawParticles();
     OG.art.surface(ctx, cam, t);
+    OG.art.caveFront(ctx, cam, t);
     OG.art.front(ctx, cam, t);
     if (G.state !== 'title') OG.hud.draw(ctx, G, t);
     if (G.state === 'play' && !crack.active) {
@@ -604,5 +675,5 @@
   }
   requestAnimationFrame(frame);
 
-  OG._debug = { G, otter, cam, crack, items, parts, update, render, TYPES, RT, R0, shark, trail, UPS, DEPTH, crackP, buy, applyUps };
+  OG._debug = { G, otter, cam, crack, items, parts, update, render, TYPES, RT, R0, shark, sharks, eels, eelPhase, trail, UPS, DEPTH, crackP, buy, applyUps };
 })();

@@ -45,6 +45,13 @@ Five baby otters are hiding around the sea (look for the ? bubbles). Swim into o
 
 A friendly-looking shark patrols the kelp forest and reef. If it spots you it chases (you can outswim it with boost). **Hide in the tall kelp** and it loses you. If it catches you, you drop up to 2 snacks and your followers run back to their hiding spots, then the shark swims off. Nobody gets hurt.
 
+## The big sea and the caves
+The world is about 3x wider than before: roughly 1,100 units per biome, with food spread out so you have to explore. Coral, kelp and glow plants grow in patches with open sand between. A small map in the bottom-right shows the four biomes, the caves, the rafts and where you are.
+
+There is a raft at the start of every biome. Each one is a shop and a drop-off point for baby otters.
+
+Three caves (Kelp Forest, Coral Reef, Deep Blue) each hold a baby otter and pearl oysters. Moray eels guard the way in, and they move on a fixed rhythm: a moment of eyes peeking out, a shake and yellow glow as a warning, then a quick lunge. Learn the pattern and swim past while they are tucked away. The deeper the cave, the more eels and the shorter the gap. An eel bump only costs you a snack.
+
 ## Layout
 
 - `js/input.js` gamepad, keyboard, mouse and touch input

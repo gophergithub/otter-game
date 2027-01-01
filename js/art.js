@@ -7,7 +7,7 @@
   'use strict';
   const OG = (window.OG = window.OG || {});
 
-  const VW = 320, VH = 180, W = 1600, H = 436, SURF = 60, FLOOR = 404;
+  const VW = 320, VH = 180, W = 4800, H = 436, SURF = 60, FLOOR = 404;
   const MAXCY = H - VH;
   OG.C = { VW, VH, W, H, SURF, FLOOR, MAXCX: W - VW, MAXCY };
   const TAU = Math.PI * 2;
@@ -29,9 +29,9 @@
   // Four zones going right, each with a deeper seabed. Breath level decides how deep you may dive (main.js).
   const BIOMES = [
     { id: 'shallows', name: 'Sunny Shallows', x0: 170, floor: 150, need: 1, tint: [255, 240, 170, 0.04] },
-    { id: 'kelp', name: 'Kelp Forest', x0: 560, floor: 232, need: 2, tint: [20, 120, 70, 0.17] },
-    { id: 'reef', name: 'Coral Reef', x0: 940, floor: 318, need: 3, tint: [255, 110, 150, 0.08] },
-    { id: 'deep', name: 'Deep Blue', x0: 1280, floor: 404, need: 4, tint: [20, 30, 120, 0.26] },
+    { id: 'kelp', name: 'Kelp Forest', x0: 1150, floor: 232, need: 2, tint: [20, 120, 70, 0.17] },
+    { id: 'reef', name: 'Coral Reef', x0: 2250, floor: 318, need: 3, tint: [255, 110, 150, 0.08] },
+    { id: 'deep', name: 'Deep Blue', x0: 3350, floor: 404, need: 4, tint: [20, 30, 120, 0.26] },
   ];
   BIOMES.forEach((bm, i) => { bm.x1 = i < 3 ? BIOMES[i + 1].x0 : W; });
   OG.BIOMES = BIOMES;
@@ -49,8 +49,8 @@
   const floorArr = new Float32Array(W + 2);
   for (let x = 0; x <= W + 1; x++) {
     let y = BIOMES[0].floor;
-    for (let i = 1; i < 4; i++) y = lerp(y, BIOMES[i].floor, smooth(clamp((x - (BIOMES[i].x0 - 70)) / 140, 0, 1)));
-    y += Math.sin(x * 0.021) * 5 + Math.sin(x * 0.057 + 1.3) * 3;
+    for (let i = 1; i < 4; i++) y = lerp(y, BIOMES[i].floor, smooth(clamp((x - (BIOMES[i].x0 - 120)) / 240, 0, 1)));
+    y += Math.sin(x * 0.021) * 5 + Math.sin(x * 0.057 + 1.3) * 3 + Math.sin(x * 0.0061 + 0.7) * 9;
     if (x < 190) y = lerp(SURF - 8, y, smooth(clamp((x - 40) / 150, 0, 1))); // beach on the left
     floorArr[x] = y;
   }
@@ -59,13 +59,36 @@
     const i = Math.floor(x), f = x - i;
     return floorArr[i] * (1 - f) + floorArr[i + 1] * f;
   };
-  OG.vents = [420, 980, 1320].map((x) => ({ x, y: OG.floorY(x) }));
+  OG.vents = [700, 1500, 2500, 3000, 3800, 4400].map((x) => ({ x, y: OG.floorY(x) }));
+
+  // ---------- caves: a rock slab with a tunnel underneath (roof bottom = floor - hp) ----------
+  const caves = [
+    { id: 'kelp', x0: 1650, x1: 1990, hp: 54, T: 70, hue: 150 },
+    { id: 'reef', x0: 2780, x1: 3160, hp: 54, T: 110, hue: 320 },
+    { id: 'deep', x0: 4060, x1: 4460, hp: 56, T: 120, hue: 190 },
+  ];
+  OG.caves = caves;
+  OG.caveAt = (x) => { for (const c of caves) if (x > c.x0 && x < c.x1) return c; return null; };
+  const nearCave = (x) => caves.some((c) => x > c.x0 - 30 && x < c.x1 + 30);
+  OG.nearCave = nearCave;
+  const thick = (c, x) => c.T * smooth(clamp(Math.min(x - c.x0, c.x1 - x) / 70, 0, 1));
+  const roofB = (c, x) => OG.floorY(x) - c.hp;
+  const slabT = (c, x) => { const th = thick(c, x); return roofB(c, x) - th - (Math.sin(x * 0.31) * 1.4 + Math.sin(x * 0.09 + 1) * 3) * (th / c.T); };
+  OG.roofY = (x) => { const c = OG.caveAt(x); return c ? roofB(c, x) : null; };
+  OG.slabTop = (x) => { const c = OG.caveAt(x); return c ? slabT(c, x) : null; };
+  caves.forEach((c, i) => {
+    const r = rng(77 + i);
+    c.tites = Array.from({ length: 16 }, () => ({ x: c.x0 + 35 + r() * (c.x1 - c.x0 - 70), len: 5 + r() * 13, w: 3 + r() * 5 }));
+    c.mites = Array.from({ length: 11 }, () => ({ x: c.x0 + 35 + r() * (c.x1 - c.x0 - 70), len: 4 + r() * 10, w: 3 + r() * 5 }));
+    c.crystals = Array.from({ length: 9 }, (_, k) => ({ x: c.x0 + 60 + (k + r() * 0.8) * ((c.x1 - c.x0 - 100) / 9), roof: r() < 0.4, s: 0.7 + r() * 0.9, hue: c.hue + (r() - 0.5) * 40, ph: r() * TAU }));
+  });
 
   const rocks = [];
   {
     const r = rng(31);
-    for (let i = 0; i < 16; i++) {
-      rocks.push({ x: Math.round(200 + r() * (W - 240)), a: 8 + r() * 11, h: 6 + r() * 9, pts: Array.from({ length: 9 }, () => 0.86 + r() * 0.28), moss: r() < 0.5 });
+    for (let i = 0; i < 40; i++) {
+      const rx = Math.round(200 + r() * (W - 240)); if (nearCave(rx)) continue;
+      rocks.push({ x: rx, a: 8 + r() * 11, h: 6 + r() * 9, pts: Array.from({ length: 9 }, () => 0.86 + r() * 0.28), moss: r() < 0.5 });
     }
   }
   OG.rocks = rocks;
@@ -73,7 +96,7 @@
   const speck = [];
   {
     const r = rng(41);
-    for (let i = 0; i < 520; i++) speck.push([r() * W, 2 + r() * 46, 0.3 + r() * 0.5, r() < 0.5 ? 0 : 1, r() < 0.12]);
+    for (let i = 0; i < 1500; i++) speck.push([r() * W, 2 + r() * 46, 0.3 + r() * 0.5, r() < 0.5 ? 0 : 1, r() < 0.12]);
   }
 
   function traceFloor(ctx, cam) {
@@ -172,29 +195,43 @@
     for (let i = 0; i < count; i++) a.push({ x: r() * rg, len: lMin + r() * (lMax - lMin), w, ph: r() * TAU, amp });
     return a;
   }
-  const midKelp = genKelp(11, 0.55, 34, 40, 105, 3.2, 1);
-  const fgKelp = genKelp(13, 1.35, 9, 110, 200, 8, 0.9);
+  const midKelp = genKelp(11, 0.55, 90, 40, 105, 3.2, 1);
+  const fgKelp = genKelp(13, 1.35, 22, 110, 200, 8, 0.9);
   const mainKelp = [], grass = [], corals = [], glowPlants = [], jellies = [];
   {
     const r = rng(21);
     const cluster = (x0, x1, count, lMin, lMax) => {
       for (let c = 0; c < count; c++) {
         const cx = x0 + r() * (x1 - x0), n = 1 + Math.floor(r() * 3);
+        if (nearCave(cx)) continue;
         for (let j = 0; j < n; j++) mainKelp.push({ x: cx + (r() - 0.5) * 16, len: lMin + r() * (lMax - lMin), w: 3.6, ph: r() * TAU, amp: 1 });
       }
     };
-    cluster(200, 560, 6, 22, 44); cluster(560, 940, 22, 70, 140); cluster(960, 1250, 3, 30, 55); cluster(1290, 1590, 5, 50, 95);
+    cluster(200, 1150, 9, 22, 44);       // shallows: low kelp
+    cluster(1150, 2250, 30, 70, 140);    // kelp forest: tall, with clearings to swim through
+    cluster(2250, 3350, 9, 45, 90);      // a few tall stalks on the reef to hide in
+    cluster(3350, 4780, 10, 50, 110);
     const g = rng(22);
-    const blades = (x0, x1, n) => { for (let i = 0; i < n; i++) grass.push({ x: x0 + g() * (x1 - x0), len: 8 + g() * 9, w: 1.3, ph: g() * TAU, amp: 2.2 }); };
-    blades(60, 560, 70); blades(560, 940, 25); blades(940, 1250, 14);
-    const cr = rng(23);
-    for (let i = 0; i < 46; i++) {
-      const k = cr();
-      corals.push({ x: 950 + cr() * 320, kind: k < 0.45 ? 'branch' : k < 0.72 ? 'dome' : 'fan', s: 0.8 + cr() * 0.9, hue: [340, 18, 290, 45, 170][Math.floor(cr() * 5)], ph: cr() * TAU });
+    const blades = (x0, x1, n) => { for (let i = 0; i < n; i++) { const x = x0 + g() * (x1 - x0); if (!nearCave(x)) grass.push({ x, len: 8 + g() * 9, w: 1.3, ph: g() * TAU, amp: 2.2 }); } };
+    blades(60, 1150, 150); blades(1150, 2250, 60); blades(2250, 3350, 28);
+    const cr = rng(23);   // coral grows in patches with open sand between
+    for (let p = 0; p < 11; p++) {
+      const px = 2320 + (p + 0.15 + cr() * 0.7) * (1000 / 11);
+      if (nearCave(px)) continue;
+      const n = 3 + Math.floor(cr() * 4);
+      for (let k = 0; k < n; k++) {
+        const kd = cr();
+        corals.push({ x: px + (cr() - 0.5) * 80, kind: kd < 0.45 ? 'branch' : kd < 0.72 ? 'dome' : 'fan', s: 0.8 + cr() * 0.9, hue: [340, 18, 290, 45, 170][Math.floor(cr() * 5)], ph: cr() * TAU });
+      }
     }
     const gp = rng(24);
-    for (let i = 0; i < 16; i++) glowPlants.push({ x: 1290 + gp() * 300, len: 14 + gp() * 20, ph: gp() * TAU });
-    for (let i = 0; i < 7; i++) jellies.push({ x: 1290 + gp() * 290, y: 250 + gp() * 130, ph: gp() * TAU, s: 0.8 + gp() * 0.6, sp: 0.15 + gp() * 0.2 });
+    for (let p = 0; p < 12; p++) {
+      const px = 3420 + (p + 0.2 + gp() * 0.6) * (1300 / 12);
+      if (nearCave(px)) continue;
+      const n = 2 + Math.floor(gp() * 3);
+      for (let k = 0; k < n; k++) glowPlants.push({ x: px + (gp() - 0.5) * 50, len: 14 + gp() * 20, ph: gp() * TAU });
+    }
+    for (let i = 0; i < 14; i++) { const x = 3400 + gp() * 1350; if (!nearCave(x)) jellies.push({ x, y: 230 + gp() * 150, ph: gp() * TAU, s: 0.8 + gp() * 0.6, sp: 0.15 + gp() * 0.2 }); }
   }
 
   OG.kelpStalks = mainKelp;
@@ -360,8 +397,8 @@
   const schools = [];
   {
     const r = rng(61);
-    for (let s = 0; s < 2; s++) {
-      const dir = s ? -1 : 1, by = 150 + r() * 150, bx = r() * 900, sp = 9 + r() * 5, fish = [];
+    for (let s = 0; s < 6; s++) {
+      const dir = s % 2 ? -1 : 1, by = 150 + r() * 150, bx = r() * 2600, sp = 9 + r() * 5, fish = [];
       for (let i = 0; i < 9; i++) fish.push([(r() - 0.5) * 40, (r() - 0.5) * 22, r() * TAU]);
       schools.push({ dir, by, bx, sp, fish });
     }
@@ -456,9 +493,9 @@
   };
 
   // the home raft (upgrade shop)
-  OG.RAFT_X = 150;
-  art.raft = function (ctx, cam, t) {
-    const sx = OG.RAFT_X - cam.x;
+  OG.RAFTS = [150, 1250, 2350, 3450]; OG.RAFT_X = 150;
+  function drawRaft(ctx, cam, t, rx) {
+    const sx = rx - cam.x;
     if (sx < -40 || sx > VW + 40) return;
     const sy = SURF - cam.y + Math.sin(t * 1.6) * 0.5;
     ctx.save(); ctx.translate(sx, sy);
@@ -479,7 +516,8 @@
     OG.drawClam(ctx, sx - 6, sy - 9.6, 0.9, undefined, true);
     OG.drawClam(ctx, sx + 2, sy - 2.2, 0.55, undefined, true);
     OG.drawClam(ctx, sx + 5, sy - 2.2, 0.5, undefined, true);
-  };
+  }
+  art.raft = function (ctx, cam, t) { for (const rx of OG.RAFTS) drawRaft(ctx, cam, t, rx); };
 
   art.surface = function (ctx, cam, t) {
     const sy = SURF - cam.y;
@@ -496,6 +534,69 @@
     ctx.beginPath();
     for (let x = 0; x <= VW + 2; x += 2) { const y = wave(x + cam.x); x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
     ctx.strokeStyle = 'rgba(240,253,255,0.95)'; ctx.lineWidth = 0.8; ctx.stroke();
+  };
+
+  // dark back wall + the rock slab that forms the cave roof (drawn behind items and the otter)
+  function caveXs(c, cam) {
+    const xs = Math.max(c.x0, Math.floor(cam.x / 3) * 3 - 3), xe = Math.min(c.x1, cam.x + VW + 6), pts = [];
+    for (let x = xs; x < xe; x += 3) pts.push(x);
+    pts.push(xe); return pts;
+  }
+  const caveVisible = (c, cam) => !(c.x1 < cam.x - 20 || c.x0 > cam.x + VW + 20);
+  function tunnelPath(ctx, c, cam, pts) {
+    ctx.beginPath();
+    pts.forEach((x, i) => { const y = roofB(c, x) - 1 - cam.y; i ? ctx.lineTo(x - cam.x, y) : ctx.moveTo(x - cam.x, y); });
+    for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(pts[i] - cam.x, OG.floorY(pts[i]) + 2 - cam.y);
+    ctx.closePath();
+  }
+  function fadeGrad(ctx, c, cam, rgb, a) {
+    const g = ctx.createLinearGradient(c.x0 - cam.x, 0, c.x1 - cam.x, 0);
+    g.addColorStop(0, 'rgba(' + rgb + ',0)'); g.addColorStop(0.15, 'rgba(' + rgb + ',' + a + ')');
+    g.addColorStop(0.85, 'rgba(' + rgb + ',' + a + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
+    return g;
+  }
+  art.caveBack = function (ctx, cam, t) {
+    for (const c of caves) {
+      if (!caveVisible(c, cam)) continue;
+      const pts = caveXs(c, cam);
+      tunnelPath(ctx, c, cam, pts); ctx.fillStyle = fadeGrad(ctx, c, cam, '20,22,46', 0.94); ctx.fill();
+      ctx.fillStyle = 'rgba(48,52,84,0.95)';
+      for (const m of c.mites) { if (m.x < cam.x - 10 || m.x > cam.x + VW + 10) continue; const fy = OG.floorY(m.x) + 1 - cam.y; ctx.beginPath(); ctx.moveTo(m.x - m.w / 2 - cam.x, fy); ctx.lineTo(m.x - cam.x, fy - m.len); ctx.lineTo(m.x + m.w / 2 - cam.x, fy); ctx.fill(); }
+      // rock slab
+      const topAvg = roofB(c, (c.x0 + c.x1) / 2) - c.T - 6 - cam.y, botAvg = roofB(c, (c.x0 + c.x1) / 2) - cam.y;
+      const sg = ctx.createLinearGradient(0, topAvg, 0, botAvg);
+      sg.addColorStop(0, '#64778a'); sg.addColorStop(0.5, '#43526a'); sg.addColorStop(1, '#262d42');
+      ctx.beginPath();
+      pts.forEach((x, i) => { const y = slabT(c, x) - cam.y; i ? ctx.lineTo(x - cam.x, y) : ctx.moveTo(x - cam.x, y); });
+      for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(pts[i] - cam.x, roofB(c, pts[i]) + 1.5 - cam.y);
+      ctx.closePath(); ctx.fillStyle = sg; ctx.fill();
+      ctx.beginPath(); pts.forEach((x, i) => { const y = slabT(c, x) - cam.y; i ? ctx.lineTo(x - cam.x, y) : ctx.moveTo(x - cam.x, y); });
+      ctx.strokeStyle = 'rgba(190,215,235,0.55)'; ctx.lineWidth = 0.9; ctx.stroke();
+      ctx.beginPath(); pts.forEach((x, i) => { const y = roofB(c, x) + 1.5 - cam.y; i ? ctx.lineTo(x - cam.x, y) : ctx.moveTo(x - cam.x, y); });
+      ctx.strokeStyle = 'rgba(8,10,26,0.7)'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = '#2c3349';
+      for (const m of c.tites) { if (m.x < cam.x - 10 || m.x > cam.x + VW + 10) continue; const ry = roofB(c, m.x) + 1 - cam.y; ctx.beginPath(); ctx.moveTo(m.x - m.w / 2 - cam.x, ry); ctx.lineTo(m.x - cam.x, ry + m.len); ctx.lineTo(m.x + m.w / 2 - cam.x, ry); ctx.fill(); }
+    }
+  };
+  // shade over the tunnel and glowing crystals to light the way (drawn over everything)
+  art.caveFront = function (ctx, cam, t) {
+    for (const c of caves) {
+      if (!caveVisible(c, cam)) continue;
+      const pts = caveXs(c, cam);
+      tunnelPath(ctx, c, cam, pts); ctx.fillStyle = fadeGrad(ctx, c, cam, '3,6,24', 0.4); ctx.fill();
+      for (const k of c.crystals) {
+        const sx = k.x - cam.x; if (sx < -20 || sx > VW + 20) continue;
+        const y0 = (k.roof ? roofB(c, k.x) + 1 : OG.floorY(k.x) + 1) - cam.y, dir = k.roof ? 1 : -1, p = 0.75 + 0.25 * Math.sin(t * 1.8 + k.ph);
+        ctx.save(); ctx.translate(sx, y0); ctx.scale(k.s, k.s * dir);
+        ctx.fillStyle = 'hsl(' + k.hue + ',75%,68%)'; ctx.strokeStyle = 'hsl(' + k.hue + ',60%,85%)'; ctx.lineWidth = 0.4;
+        for (const [dx, h, w] of [[-3, -7, 2.2], [0, -11, 2.6], [3.2, -6, 2]]) { ctx.beginPath(); ctx.moveTo(dx - w, 0); ctx.lineTo(dx - w * 0.3, h); ctx.lineTo(dx + w * 0.4, h + 1); ctx.lineTo(dx + w, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+        ctx.restore();
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const gy = y0 + dir * -7 * k.s, rg = ctx.createRadialGradient(sx, gy, 0, sx, gy, 22 * k.s);
+        rg.addColorStop(0, 'hsla(' + k.hue + ',90%,65%,' + 0.5 * p + ')'); rg.addColorStop(1, 'hsla(' + k.hue + ',90%,60%,0)');
+        ctx.fillStyle = rg; const gr = 22 * k.s; ctx.fillRect(sx - gr, gy - gr, gr * 2, gr * 2); ctx.restore();
+      }
+    }
   };
 
   art.front = function (ctx, cam, t) {

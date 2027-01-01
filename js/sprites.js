@@ -257,4 +257,34 @@
     ctx.beginPath(); ctx.moveTo(21, 1.6); ctx.quadraticCurveTo(16, chase ? 3 : 4.6, 11, chase ? 3.4 : 2.6); ctx.stroke();
     ctx.restore();
   };
+
+  // a moray eel that rises out of its hole: st = safe (eyes peek), warn (shakes), strike/hold (fully out), retract
+  OG.drawEel = function (ctx, x, y, L, t, st) {
+    const len = Math.max(L, st === 'safe' ? 2.4 : 0);
+    if (len <= 0.5) return;
+    const N = 12, warn = st === 'warn', out = st === 'strike' || st === 'hold';
+    const pts = [];
+    for (let k = 0; k <= N; k++) {
+      const u = k / N, w = (warn ? Math.sin(t * 34 + u * 4) * 1.5 : Math.sin(t * 5 + u * 5) * (out ? 1.1 : 0.5)) * Math.min(1, len / 10) * (0.3 + u);
+      pts.push([x + w, y - u * len]);
+    }
+    const stroke = (col, wd) => { ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); pts.forEach((p, k) => (k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); };
+    stroke('#1c2a1a', 8.6); stroke('#6f9440', 7); stroke('rgba(255,225,110,0.9)', 2.2);
+    ctx.fillStyle = 'rgba(38,58,28,0.8)';
+    for (let k = 2; k < N; k += 2) { ctx.beginPath(); ctx.arc(pts[k][0] - 1.6, pts[k][1], 0.8, 0, TAU); ctx.arc(pts[k][0] + 1.6, pts[k][1] - 1, 0.7, 0, TAU); ctx.fill(); }
+    const hx = pts[N][0], hy = pts[N][1];
+    ctx.fillStyle = '#6f9440'; ctx.strokeStyle = '#1c2a1a'; ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.ellipse(hx, hy - 1.5, 4.6, 5.6, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    if (out) { // open mouth with a few gentle teeth
+      ctx.fillStyle = '#4a1218'; ctx.beginPath(); ctx.ellipse(hx, hy - 5.2, 2.8, 2.4, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff';
+      for (const dx of [-1.8, 0, 1.8]) { ctx.beginPath(); ctx.moveTo(dx + hx - 0.6, hy - 6.6); ctx.lineTo(dx + hx, hy - 4.6); ctx.lineTo(dx + hx + 0.6, hy - 6.6); ctx.fill(); }
+    } else { ctx.strokeStyle = '#1c2a1a'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(hx - 2, hy - 5.6); ctx.lineTo(hx + 2, hy - 5.6); ctx.stroke(); }
+    for (const dx of [-2.6, 2.6]) {
+      if (warn) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,220,80,0.5)'; ctx.beginPath(); ctx.arc(hx + dx, hy - 1.2, 4, 0, TAU); ctx.fill(); ctx.restore(); }
+      ctx.fillStyle = warn ? '#ffe066' : '#fff'; ctx.strokeStyle = '#1c2a1a'; ctx.lineWidth = 0.4;
+      ctx.beginPath(); ctx.arc(hx + dx, hy - 1.2, 1.7, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#10180e'; ctx.beginPath(); ctx.arc(hx + dx, hy - 1.4, 0.9, 0, TAU); ctx.fill();
+    }
+  };
 })();
