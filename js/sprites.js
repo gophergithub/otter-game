@@ -223,4 +223,38 @@
     ctx.restore();
     return total * s;
   };
+
+  // a baby otter: the normal otter drawn small
+  OG.drawPup = function (ctx, x, y, face, t, ph, moving, alpha) {
+    ctx.save(); if (alpha !== undefined) ctx.globalAlpha = alpha;
+    ctx.translate(x, y); ctx.scale(0.55, 0.55);
+    OG.drawOtter(ctx, { x: 0, y: 0, face, tilt: 0, phase: ph, flip: 0, moving, shiver: false, t });
+    ctx.restore();
+  };
+  // a big, slightly goofy shark: not scary, just someone to hide from
+  OG.drawShark = function (ctx, x, y, face, t, chase) {
+    const sw = Math.sin(t * (chase ? 7 : 4)) * 3;
+    ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
+    ctx.lineJoin = 'round'; ctx.strokeStyle = '#4a5f70'; ctx.lineWidth = 0.55;
+    ctx.fillStyle = '#6f8597';
+    ctx.beginPath(); ctx.moveTo(-15, 0); ctx.quadraticCurveTo(-22, -2 + sw * 0.3, -26 + sw * 0.4, -10 + sw);
+    ctx.quadraticCurveTo(-23, 0 + sw * 0.3, -27 + sw * 0.4, 10 + sw); ctx.quadraticCurveTo(-21, 2, -15, 1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    const g = ctx.createLinearGradient(0, -9, 0, 8);
+    g.addColorStop(0, '#74899b'); g.addColorStop(0.55, '#9fb3c2'); g.addColorStop(1, '#eef3f6');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(21, 1); ctx.quadraticCurveTo(15, -9, 0, -9); ctx.quadraticCurveTo(-11, -8, -16, -1);
+    ctx.quadraticCurveTo(-11, 7, 0, 8); ctx.quadraticCurveTo(14, 8, 21, 1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#6f8597';
+    ctx.beginPath(); ctx.moveTo(-2, -8.5); ctx.lineTo(-7, -18); ctx.lineTo(6, -8.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(5, 6); ctx.lineTo(-4, 14 + Math.sin(t * 3) * 1.2); ctx.lineTo(-2, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(60,80,95,0.5)'; ctx.lineWidth = 0.4;
+    for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(6 - k * 2, -3); ctx.quadraticCurveTo(4 - k * 2, 0, 6 - k * 2, 3); ctx.stroke(); }
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2a3945'; ctx.lineWidth = 0.4;
+    ctx.beginPath(); ctx.arc(13, -2.6, chase ? 2.3 : 1.9, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#10202b'; ctx.beginPath(); ctx.arc(13.6, -2.4, chase ? 1.3 : 1.1, 0, TAU); ctx.fill();
+    if (chase) { ctx.strokeStyle = '#2a3945'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(10.5, -6); ctx.lineTo(16, -4.6); ctx.stroke(); }
+    ctx.strokeStyle = '#34495a'; ctx.lineWidth = 0.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(21, 1.6); ctx.quadraticCurveTo(16, chase ? 3 : 4.6, 11, chase ? 3.4 : 2.6); ctx.stroke();
+    ctx.restore();
+  };
 })();

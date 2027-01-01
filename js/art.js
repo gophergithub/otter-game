@@ -197,6 +197,8 @@
     for (let i = 0; i < 7; i++) jellies.push({ x: 1290 + gp() * 290, y: 250 + gp() * 130, ph: gp() * TAU, s: 0.8 + gp() * 0.6, sp: 0.15 + gp() * 0.2 });
   }
 
+  OG.kelpStalks = mainKelp;
+
   // ---------- rocks ----------
   function drawRock(ctx, rk, sx, baseY) {
     ctx.fillStyle = 'rgba(0,0,0,0.22)';

@@ -67,6 +67,14 @@
     OG.drawClam(ctx, VW - m - 26, m + 11.5, 0.8, undefined, true);
     text(ctx, String(G.shells), VW - m - 4, m + 8.6, 8.5, '#ffe28a', 'right');
 
+    // baby otters: filled = safe at the raft, half = following you
+    for (let i = 0; i < G.pups.length; i++) {
+      const px = VW - m - 32 + i * 7.2, py = m + 24.5, st = G.pups[i].st;
+      ctx.beginPath(); ctx.arc(px, py, 2.6, 0, TAU);
+      ctx.fillStyle = st === 2 ? '#ffb86b' : st === 1 ? 'rgba(255,184,107,0.5)' : 'rgba(255,255,255,0.14)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 0.4; ctx.stroke();
+      if (st) { ctx.fillStyle = '#5a3620'; ctx.beginPath(); ctx.arc(px - 0.9, py - 0.3, 0.4, 0, TAU); ctx.arc(px + 0.9, py - 0.3, 0.4, 0, TAU); ctx.fill(); }
+    }
     if (G.state === 'play') hud.strip(ctx, G, t);
     // biome banner
     if (G.bannerT > 0 && G.banner) {
@@ -199,8 +207,8 @@
     ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(40, ty - 5, 240, 0.5);
     const tips = [
       'Collect food, then crack it open at the surface. Tap when the rings match!',
-      'A full belly makes you fast and sparkly. Watch your breath bubbles.',
-      'Spend shells at the raft to dive deeper and swim faster.',
+      'A full belly makes you fast and sparkly. Spend shells at the raft to dive deeper.',
+      'Find the baby otters and bring them home. Hide in the kelp from the shark!',
     ];
     tips.forEach((tp, i) => text(ctx, tp, VW / 2, ty + 3 + i * 8, 5.2, '#cfeaff', 'center'));
     const gw = OG.glyphW(d, 'help', 1) || OG.glyphW(d, 'pause', 1);

@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.3.0';
+  OG.VERSION = '0.4.0';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -50,14 +50,19 @@
   const DEPTH = [0, 176, 256, 340, 436]; // how deep each Breath level lets you dive
   const applyUps = () => { G.cap = 2 + G.up.pouch; OG.depthLimit = DEPTH[G.up.breath]; };
   const crackP = () => { const l = G.up.crack - 1; return { dur: 1.25 + 0.15 * l, pw: 2.2 + 0.5 * l, gw: 5.5 + 0.8 * l }; };
+  // ---------- baby otters hiding around the sea (st: 0 hiding, 1 following you, 2 safe at the raft) ----------
+  G.pups = [420, 700, 860, 1100, 1480].map((x, i) => ({ hx: x, hy: OG.floorY(x) - 7, x, y: OG.floorY(x) - 7, st: 0, ph: i * 1.7, face: i % 2 ? -1 : 1 }));
+  G.follow = []; G.immune = 0; G.hidden = false; G.sharkHinted = false; G.hideHinted = false;
+  const homeCount = () => G.pups.filter((p) => p.st === 2).length;
   const SAVE_KEY = 'otter.save.v1';
   try {
     const sv = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (sv && typeof sv.shells === 'number') G.shells = sv.shells;
+    if (sv && Array.isArray(sv.pups)) sv.pups.forEach((v, i) => { if (v === 2 && G.pups[i]) G.pups[i].st = 2; });
     if (sv && sv.up) for (const k in G.up) if (typeof sv.up[k] === 'number') G.up[k] = clamp(Math.round(sv.up[k]), 1, 4);
   } catch (_) {}
   applyUps();
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up })); } catch (_) {} }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up, pups: G.pups.map((p) => (p.st === 2 ? 2 : 0)) })); } catch (_) {} }
   const toast = (s) => { G.toast = s; G.toastT = 2.6; };
 
   const MAXV = 62, BOOST = 1.7, BREATH_SECS = 32;
@@ -165,6 +170,78 @@
     const tap = inp.actionPressed || inp.boostPressed || inp.clickPressed;
     if (tap && c.ringT > 0.15) judge(r, false);
     else if (c.ringT >= P.dur) judge(-99, true);
+  }
+
+  // ---------- the shark: patrols the kelp forest and reef, loses you if you hide in kelp ----------
+  const shark = { x: 820, y: 220, vx: 0, vy: 0, face: 1, state: 'patrol', tx: 900, ty: 230, cool: 0 };
+  const trail = []; let trailS = 0;
+  function pickTarget(away) {
+    const s = shark;
+    s.tx = away ? clamp(s.x + Math.sign(s.x - otter.x || 1) * 220, 580, 1260) : 580 + Math.random() * 680;
+    s.ty = Math.min(150 + Math.random() * 190, OG.floorY(s.tx) - 30);
+  }
+  function hiddenInKelp() {
+    for (const k of OG.kelpStalks) {
+      if (Math.abs(k.x - otter.x) < 7) { const fy = OG.floorY(k.x); if (otter.y > fy - k.len * 0.92 && otter.y < fy + 2) return true; }
+    }
+    return false;
+  }
+  function bonk(dx) {
+    const o = otter, s = shark, inp = OG.input;
+    G.immune = 3; s.state = 'patrol'; s.cool = 7; pickTarget(true);
+    const lost = Math.min(2, G.pouch.length); G.pouch.length -= lost;
+    for (const p of G.follow) { p.st = 0; p.x = p.hx; p.y = p.hy; spark(o.x, o.y, 6, '#ffb86b', 18); }
+    G.follow.length = 0;
+    o.vx = Math.sign(dx || 1) * 110; o.vy = -30;
+    floater('Oops!', o.x, o.y - 16, '#ffb7a3', 7); OG.audio.miss(); inp.rumble(0.5, 0.8, 250);
+    for (let i = 0; i < 8; i++) addBubble(o.x + (Math.random() - 0.5) * 10, o.y + (Math.random() - 0.5) * 6, 0.6 + Math.random(), 18 + Math.random() * 12);
+  }
+  function updateWorldLife(dt, playing) {
+    const o = otter, inp = OG.input, s = shark;
+    G.hidden = playing && !crack.active && hiddenInKelp();
+    if (G.hidden && !G.hideHinted) { G.hideHinted = true; toast('Hidden in the kelp!'); }
+    if (G.immune > 0) G.immune -= dt;
+    if (s.cool > 0) s.cool -= dt;
+    // trail for pups to follow
+    trailS -= dt; if (trailS <= 0) { trailS = 0.05; trail.push({ x: o.x, y: o.y, face: o.face }); if (trail.length > 160) trail.shift(); }
+    // shark
+    const dx = o.x - s.x, dy = o.y - s.y, d = Math.hypot(dx, dy);
+    const visible = playing && o.y > SURF + 10 && !G.hidden && G.immune <= 0;
+    let tx = s.tx, ty = s.ty, sp = 30;
+    if (s.state === 'chase') {
+      if (!visible || d > 170) { s.state = 'patrol'; s.cool = 4; pickTarget(false); floater('?', s.x, s.y - 18, '#ffffff', 9); }
+      else { tx = o.x; ty = o.y; sp = 50; }
+    } else {
+      if (visible && d < 95 && s.cool <= 0 && o.x > 540 && o.x < 1340) {
+        s.state = 'chase'; OG.audio.warn(); inp.rumble(0.3, 0.3, 150);
+        if (!G.sharkHinted) { G.sharkHinted = true; toast('A shark! Hide in the kelp'); }
+      }
+      if (Math.hypot(s.tx - s.x, s.ty - s.y) < 6) pickTarget(false);
+    }
+    const a = Math.atan2(ty - s.y, tx - s.x), k = Math.min(1, dt * 3);
+    s.vx += (Math.cos(a) * sp - s.vx) * k; s.vy += (Math.sin(a) * sp - s.vy) * k;
+    s.x = clamp(s.x + s.vx * dt, 540, 1340); s.y = clamp(s.y + s.vy * dt, SURF + 70, OG.floorY(s.x) - 14);
+    if (Math.abs(s.vx) > 4) s.face = s.vx > 0 ? 1 : -1;
+    if (s.state === 'chase' && d < 13 && G.immune <= 0 && playing) bonk(dx);
+    // pups
+    G.pups.forEach((p) => { p.ph += dt * (p.st === 1 ? 6 : 1.4); });
+    for (const p of G.pups) {
+      if (p.st === 0 && playing && Math.hypot(o.x - p.x, o.y - p.y) < 15) {
+        p.st = 1; G.follow.push(p); toast('You found a baby otter!'); OG.audio.sparkle(); OG.audio.collect();
+        spark(p.x, p.y, 14, '#ffd9a0', 22); inp.rumble(0.2, 0.3, 120);
+      }
+    }
+    G.follow.forEach((p, i) => {
+      const q = trail[Math.max(0, trail.length - 1 - (i + 1) * 7)] || o;
+      p.x += (q.x - p.x) * Math.min(1, dt * 9); p.y += (q.y - p.y) * Math.min(1, dt * 9); p.face = q.face;
+    });
+    if (playing && G.nearRaft && G.follow.length) {
+      const n = G.follow.length;
+      for (const p of G.follow) { p.st = 2; spark(p.x, SURF, 10, '#ffe28a', 22); floater('+5', p.x, SURF - 10, '#ffe28a', 7); }
+      G.follow.length = 0; G.shells += 5 * n; save(); OG.audio.perfect(); OG.audio.sparkle(); inp.rumble(0.3, 0.6, 200);
+      if (homeCount() === G.pups.length) { G.banner = { name: 'Otter family complete!', sub: 'Everyone is home safe' }; G.bannerT = 4; G.bannerAt = G.t; }
+      else toast(n > 1 ? 'Pups are safe at the raft!' : 'Pup is safe at the raft!');
+    }
   }
 
   // ---------- helpers ----------
@@ -300,6 +377,8 @@
     const tiltTarget = crack.flip > 0.5 ? -0.1 : clamp(o.vy / MAXV, -1, 1) * 0.6;
     o.tilt += (tiltTarget - o.tilt) * Math.min(1, dt * 8);
 
+    updateWorldLife(dt, playing);
+
     // breath and belly
     if (playing) {
       if (underwater) G.breath = Math.max(0, G.breath - (dt / breathSecs()) * (boost ? 1.8 : 1));
@@ -308,7 +387,7 @@
         G.lowT -= dt;
         if (G.lowT <= 0) { G.lowT = 1.2; OG.audio.warn(); inp.rumble(0.3, 0, 90); }
       }
-      G.belly = Math.max(0, G.belly - dt / (crack.active ? 300 : 160));
+      G.belly = Math.max(0, G.belly - dt / ((crack.active ? 300 : 160) * (1 + 0.15 * homeCount())));
       if (sparkle) {
         G.sparkT -= dt;
         if (G.sparkT <= 0) { G.sparkT = 0.09; spark(o.x + (Math.random() - 0.5) * 24, o.y + (Math.random() - 0.5) * 10, 1, '#fff0a0', 6); }
@@ -407,6 +486,32 @@
       else OG.drawCrab(ctx, sx, sy, 1, t, it.dir, it.moving ? 1 : 0.15);
     }
   }
+  function drawLife(t) {
+    let homeI = 0;
+    for (const p of G.pups) {
+      if (p.st === 0) {
+        const sx = p.x - cam.x, sy = p.y - cam.y; if (sx < -20 || sx > VW + 20) continue;
+        OG.drawPup(ctx, sx, sy, p.face, t, p.ph, false, 0.95);
+        const b = Math.sin(t * 3 + p.ph);
+        ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(sx, sy - 13 + b, 3.6, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#4a6a8a'; ctx.font = 'bold 5.6px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', sx, sy - 12.6 + b);
+      } else if (p.st === 1) {
+        const sx = p.x - cam.x, sy = p.y - cam.y;
+        OG.drawPup(ctx, sx, sy, p.face, t, p.ph, true);
+      } else {
+        const sx = OG.RAFT_X - 12 + homeI * 6.4 - cam.x, sy = SURF - 5 + Math.sin(t * 1.6) * 0.5 - cam.y; homeI++;
+        if (sx > -10 && sx < VW + 10) OG.drawPup(ctx, sx, sy, homeI % 2 ? 1 : -1, t, p.ph, false);
+      }
+    }
+    const s = shark, sx = s.x - cam.x, sy = s.y - cam.y;
+    if (sx > -40 && sx < VW + 40 && sy > -30 && sy < VH + 30) {
+      OG.drawShark(ctx, sx, sy, s.face, t, s.state === 'chase');
+      if (s.state === 'chase') {
+        ctx.fillStyle = '#ff6a5a'; ctx.beginPath(); ctx.arc(sx, sy - 22, 3.4, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 5.4px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', sx, sy - 21.8);
+      }
+    }
+  }
   function drawBubbles() {
     for (const b of bubbles) {
       const x = b.x - cam.x, y = b.y - cam.y;
@@ -433,7 +538,9 @@
       g.addColorStop(0, 'rgba(255,225,120,' + (0.22 + 0.06 * Math.sin(t * 4)) + ')'); g.addColorStop(1, 'rgba(255,225,120,0)');
       ctx.fillStyle = g; ctx.fillRect(sx - 32, sy - 32, 64, 64); ctx.restore();
     }
+    ctx.globalAlpha = G.immune > 0 ? (Math.floor(t * 10) % 2 ? 0.3 : 0.8) : G.hidden ? 0.62 : 1;
     OG.drawOtter(ctx, { x: sx, y: sy, face: o.face, tilt: o.tilt, phase: o.anim, flip: crack.flip, moving: o.moving, shiver: G.belly < 0.2, t });
+    ctx.globalAlpha = 1;
     return { sx, sy };
   }
   function drawCrackWorld(t, sx, sy) {
@@ -467,6 +574,7 @@
     OG.art.main(ctx, cam, t);
     OG.art.raft(ctx, cam, t);
     drawItems(t);
+    drawLife(t);
     drawBubbles();
     const pos = drawOtter(t);
     drawCrackWorld(t, pos.sx, pos.sy);
@@ -496,5 +604,5 @@
   }
   requestAnimationFrame(frame);
 
-  OG._debug = { G, otter, cam, crack, items, parts, update, render, TYPES, RT, R0, UPS, DEPTH, crackP, buy, applyUps };
+  OG._debug = { G, otter, cam, crack, items, parts, update, render, TYPES, RT, R0, shark, trail, UPS, DEPTH, crackP, buy, applyUps };
 })();

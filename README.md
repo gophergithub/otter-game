@@ -40,6 +40,11 @@ Swim to the raft on the left and press the action button to spend shells on Deep
 
 On-screen button hints follow whatever you last used (Xbox pad, keyboard or mouse). The bottom-left strip shows the basics and the controls page has the rest.
 
+## Baby otters and the shark
+Five baby otters are hiding around the sea (look for the ? bubbles). Swim into one and it follows you; bring it back to the raft to get 5 shells. Each pup that is safe at the raft also slows your hunger a little. Progress saves.
+
+A friendly-looking shark patrols the kelp forest and reef. If it spots you it chases (you can outswim it with boost). **Hide in the tall kelp** and it loses you. If it catches you, you drop up to 2 snacks and your followers run back to their hiding spots, then the shark swims off. Nobody gets hurt.
+
 ## Layout
 
 - `js/input.js` gamepad, keyboard, mouse and touch input
