@@ -22,9 +22,13 @@ html, body {
 
 #game {
   background: #0a2a52;
-  image-rendering: crisp-edges;
-  image-rendering: pixelated;
+  cursor: default;
 }
+
+/* Touch controls only appear after the first touch, so the PC/TV view stays clean. */
+#stick, #boost, #act { display: none; }
+body.touch #stick { display: block; }
+body.touch #boost, body.touch #act { display: flex; }
 
 /* Floating joystick: rests bottom-left, jumps to wherever the left thumb lands. */
 #stick {
@@ -72,6 +76,21 @@ html, body {
   background: rgba(255, 215, 80, 0.95);
   transform: scale(0.94);
 }
+#act {
+  position: fixed;
+  right: calc(env(safe-area-inset-right, 0px) + 160px);
+  bottom: 70px;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.6);
+  background: rgba(120, 220, 120, 0.5);
+  align-items: center;
+  justify-content: center;
+  font-size: 38px;
+  touch-action: none;
+}
+#act.down { background: rgba(120, 220, 120, 0.95); transform: scale(0.94); }
 
 #ver {
   position: fixed;
@@ -100,3 +119,8 @@ html, body {
 @media (orientation: portrait) {
   #rotate { display: flex; }
 }
+
+/* keep touch controls off PC/TV even though the rules above set display:flex */
+body:not(.touch) #stick,
+body:not(.touch) #boost,
+body:not(.touch) #act { display: none; }

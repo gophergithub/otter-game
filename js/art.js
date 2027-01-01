@@ -1,217 +1,279 @@
-// Art: the layered pixel-art ocean and the otter sprite. Everything is drawn in code.
-// The canvas is 320x180; scaling up is done by CSS with crisp pixels.
-// Layers, back to front: sky, water, far hills, light rays, mid dunes + kelp + fish,
-// seabed + rocks + kelp (play layer), surface waves, foreground kelp, marine snow, depth tint.
+// World rendering (HD). Everything is drawn in "world units" on a 320x180 view; main.js scales the
+// canvas so one unit is several real pixels, so all art here is smooth vector drawing.
+// Layers back to front: sky, water, far hills, light rays, mid dunes + kelp + fish,
+// seabed (with caustics) + rocks + kelp (play layer), [items/otter drawn by main],
+// surface waves, foreground kelp, marine snow, depth tint + vignette.
 (function () {
   'use strict';
   const OG = (window.OG = window.OG || {});
 
-  const VW = 320, VH = 180, W = 1600, H = 420, SURF = 44, FLOOR = 388;
+  const VW = 320, VH = 180, W = 1600, H = 436, SURF = 60, FLOOR = 404;
   const MAXCY = H - VH;
   OG.C = { VW, VH, W, H, SURF, FLOOR, MAXCX: W - VW, MAXCY };
+  const TAU = Math.PI * 2;
 
-  // ---------- helpers ----------
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const lerp = (a, b, t) => a + (b - a) * t;
   const mod = (a, n) => ((a % n) + n) % n;
   function rng(seed) {
     let s = seed >>> 0;
-    return function () {
-      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-      return s / 4294967296;
-    };
-  }
-  function hex(h) {
-    return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  }
-  function mix(a, b, t) {
-    const A = hex(a), B = hex(b);
-    return 'rgb(' + Math.round(lerp(A[0], B[0], t)) + ',' + Math.round(lerp(A[1], B[1], t)) + ',' + Math.round(lerp(A[2], B[2], t)) + ')';
-  }
-  function disc(ctx, cx, cy, r, col) {
-    ctx.fillStyle = col;
-    for (let dy = -r; dy <= r; dy++) {
-      const hw = Math.round(Math.sqrt(r * r - dy * dy));
-      ctx.fillRect(cx - hw, cy + dy, hw * 2 + 1, 1);
-    }
+    return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
   }
 
-  // Layer scroll offsets. Layers with factor f scroll at f x the camera speed,
-  // and all layers line up at the very bottom of the world.
-  const camXl = (cam, f) => Math.round(cam.x * f);
-  const camYl = (cam, f) => Math.round(MAXCY + (cam.y - MAXCY) * f);
-  const rangeOf = (f) => Math.ceil((W - VW) * f + VW) + 40;
+  // Layers with scroll factor f move at f x the camera; all layers line up at the bottom of the world.
+  const camXl = (cam, f) => cam.x * f;
+  const camYl = (cam, f) => MAXCY + (cam.y - MAXCY) * f;
+  const rangeOf = (f) => (W - VW) * f + VW + 40;
 
   // ---------- terrain ----------
-  const floorArr = new Int16Array(W + 1);
-  for (let x = 0; x <= W; x++) {
-    let y = FLOOR + Math.sin(x * 0.021) * 5 + Math.sin(x * 0.057 + 1.3) * 3;
+  const floorArr = new Float32Array(W + 2);
+  for (let x = 0; x <= W + 1; x++) {
+    let y = FLOOR + Math.sin(x * 0.021) * 6 + Math.sin(x * 0.057 + 1.3) * 3.5;
     if (x < 190) { // gentle beach on the left, where the otter's cove will go
       const t = clamp((x - 40) / 150, 0, 1);
       y = lerp(SURF - 8, y, t * t * (3 - 2 * t));
     }
-    floorArr[x] = Math.round(y);
+    floorArr[x] = y;
   }
-  OG.floorY = (x) => floorArr[clamp(Math.round(x), 0, W)];
-  OG.vents = [420, 980, 1320].map((x) => ({ x, y: floorArr[x] }));
-
-  // ---------- colors ----------
-  const BAND = 6;
-  const bands = [];
-  for (let y = SURF + 2; y < H; y += BAND) {
-    const t = (y - SURF) / (H - SURF);
-    bands.push([y, mix('#46c1e6', '#0a2a52', Math.pow(t, 0.85))]);
-  }
-  const skyBands = [];
-  for (let y = 0; y < SURF + 4; y += 4) skyBands.push([y, mix('#7fcdf2', '#e3f8ff', Math.min(1, y / SURF))]);
-
-  const COL = {
-    far: '#154f7a',
-    dune: '#1a6388',
-    midKelp: { body: '#1d8570', light: '#34a98a', leaf: '#2b9c82' },
-    kelp: { body: '#239a55', light: '#56c878', leaf: '#3bb868' },
-    grass: { body: '#2fae62', light: '#62d486', leaf: '#62d486' },
-    fgKelp: { body: '#0b3a36', light: '#125049', leaf: '#0f4540' },
-    sand: '#d9bd82', sandTop: '#ecd9a4', sandDeep: '#c2a56e',
-    speck: ['#efdca6', '#b69a63'],
-    rock: ['#6b7a8a', '#8d9cad', '#4b5967'],
+  OG.floorY = (x) => {
+    x = clamp(x, 0, W);
+    const i = Math.floor(x), f = x - i;
+    return floorArr[i] * (1 - f) + floorArr[i + 1] * f;
   };
+  OG.vents = [420, 980, 1320].map((x) => ({ x, y: OG.floorY(x) }));
 
-  // ---------- kelp ----------
-  function drawKelp(ctx, bx, by, k, t, cols) {
-    const n = k.n, seg = k.seg;
-    for (let i = 0; i < n; i++) {
-      const y = by - (i + 1) * seg;
-      const sway = Math.sin(t * 1.4 + k.ph + i * 0.32) * (0.5 + i * k.amp);
-      const x = Math.round(bx + sway);
-      const w = i < n * 0.55 ? k.w : Math.max(1, k.w - 1);
-      const lx = x - (w >> 1);
-      ctx.fillStyle = cols.body; ctx.fillRect(lx, y, w, seg);
-      if (w > 1) { ctx.fillStyle = cols.light; ctx.fillRect(lx, y, 1, seg); }
-      if (k.leaf && i % 3 === 2) {
-        ctx.fillStyle = cols.leaf;
-        if (i % 2) { ctx.fillRect(lx + w, y + 1, 3, 2); ctx.fillRect(lx + w + 2, y, 1, 2); }
-        else { ctx.fillRect(lx - 3, y + 1, 3, 2); ctx.fillRect(lx - 3, y, 1, 2); }
+  const rocks = [];
+  {
+    const r = rng(31);
+    for (let i = 0; i < 16; i++) {
+      rocks.push({ x: Math.round(200 + r() * (W - 240)), a: 8 + r() * 11, h: 6 + r() * 9, pts: Array.from({ length: 9 }, () => 0.86 + r() * 0.28), moss: r() < 0.5 });
+    }
+  }
+  OG.rocks = rocks;
+
+  const speck = [];
+  {
+    const r = rng(41);
+    for (let i = 0; i < 520; i++) speck.push([r() * W, 2 + r() * 46, 0.3 + r() * 0.5, r() < 0.5 ? 0 : 1, r() < 0.12]);
+  }
+
+  function traceFloor(ctx, cam) {
+    const x0 = Math.floor(cam.x / 3) * 3 - 3;
+    ctx.beginPath();
+    ctx.moveTo(x0 - cam.x, VH + 12);
+    let x = x0;
+    for (; x <= cam.x + VW + 6; x += 3) ctx.lineTo(x - cam.x, OG.floorY(x) - cam.y);
+    ctx.lineTo(x - 3 - cam.x, VH + 12);
+    ctx.closePath();
+  }
+
+  // ---------- caustics: a seamless texture of bright wobbly lines ----------
+  let causticCanvas = null, causticPat = null;
+  function makeCaustics() {
+    const n = 256, c = document.createElement('canvas');
+    c.width = c.height = n;
+    const cx = c.getContext('2d'), id = cx.createImageData(n, n), d = id.data;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const u = (x / n) * TAU, v = (y / n) * TAU;
+      const w1 = Math.sin(2 * u + Math.sin(v * 2 + 1) * 1.2);
+      const w2 = Math.sin(3 * v + Math.sin(u * 3) * 1.1 + 2);
+      const w3 = Math.sin(u + 2 * v + Math.sin(2 * u - v) * 1.4);
+      const s = (w1 + w2 + w3) / 3;
+      const i = (y * n + x) * 4;
+      d[i] = 255; d[i + 1] = 255; d[i + 2] = 255; d[i + 3] = Math.round(Math.exp(-s * s * 38) * 255);
+    }
+    cx.putImageData(id, 0, 0);
+    return c;
+  }
+  function drawCaustics(ctx, cam, t) {
+    if (!causticCanvas) causticCanvas = makeCaustics();
+    if (!causticPat) causticPat = ctx.createPattern(causticCanvas, 'repeat');
+    const fade = clamp(1 - (cam.y + VH * 0.5 - SURF) / (H - SURF), 0.22, 1);
+    ctx.save();
+    traceFloor(ctx, cam); ctx.clip();
+    ctx.globalCompositeOperation = 'lighter';
+    const layers = [{ k: 0.17, dx: 4, dy: 1.5, a: 0.3 }, { k: 0.11, dx: -2.5, dy: 2, a: 0.24 }];
+    for (const L of layers) {
+      ctx.globalAlpha = L.a * fade;
+      const px = -cam.x + t * L.dx, py = -cam.y + t * L.dy;
+      ctx.save();
+      ctx.translate(px, py); ctx.scale(L.k, L.k);
+      ctx.fillStyle = causticPat;
+      ctx.fillRect(-px / L.k, -py / L.k, VW / L.k + 2, VH / L.k + 2);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // ---------- kelp (smooth ribbons) ----------
+  const COLS = {
+    mid: { body: '#1c7f6e', light: '#2fa08a', leaf: '#259480' },
+    main: { body: '#21944f', light: '#4bcd7c', leaf: '#38b968' },
+    grass: { body: '#2aa35c', light: '#62d88a', leaf: '#4cc878' },
+    fg: { body: '#052e2b', light: '#0a443d', leaf: '#073a35' },
+  };
+  function kelp(ctx, bx, by, len, w, ph, amp, t, cols, leaves) {
+    const N = Math.max(5, Math.round(len / 5));
+    const P = [];
+    for (let i = 0; i <= N; i++) {
+      const u = i / N;
+      const sway = (Math.sin(t * 1.25 + ph + u * 3.4) * 0.6 + Math.sin(t * 0.63 + ph * 1.7 + u * 1.7) * 0.4) * amp * len * u * u * 0.22;
+      P.push(bx + sway, by - u * len);
+    }
+    const wid = (u) => w * (1 - 0.72 * u);
+    function ribbon(scale, off, fill) {
+      ctx.beginPath();
+      for (let i = 0; i <= N; i++) { const x = P[i * 2] + off - wid(i / N) * scale * 0.5; i ? ctx.lineTo(x, P[i * 2 + 1]) : ctx.moveTo(x, P[i * 2 + 1]); }
+      for (let i = N; i >= 0; i--) ctx.lineTo(P[i * 2] + off + wid(i / N) * scale * 0.5, P[i * 2 + 1]);
+      ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+    }
+    ribbon(1, 0, cols.body);
+    ribbon(0.38, -w * 0.14, cols.light);
+    if (leaves) {
+      ctx.fillStyle = cols.leaf;
+      for (let i = 2; i < N; i += 2) {
+        const u = i / N, dir = (i / 2) % 2 ? 1 : -1;
+        ctx.beginPath();
+        ctx.ellipse(P[i * 2] + dir * (w * 0.4 + 2.4), P[i * 2 + 1] - 0.5, 3.6 * (1 - 0.4 * u), 1.2, dir * -0.55, 0, TAU);
+        ctx.fill();
       }
     }
   }
-  function drawKelpList(ctx, list, cx, cy, t, baseFn, cols) {
+  function kelpList(ctx, list, cx, cy, t, baseFn, cols, leaves) {
     for (const k of list) {
       const sx = k.x - cx;
-      if (sx < -24 || sx > VW + 24) continue;
+      if (sx < -26 || sx > VW + 26) continue;
       const by = baseFn(k.x) - cy;
-      if (by < 0 || by - k.n * k.seg > VH) continue;
-      drawKelp(ctx, sx, by, k, t, cols);
+      if (by < 0 || by - k.len > VH) continue;
+      kelp(ctx, sx, by, k.len, k.w, k.ph, k.amp, t, cols, leaves);
     }
   }
-  function genKelp(seed, f, count, nMin, nMax, opts) {
+  function genKelp(seed, f, count, lMin, lMax, w, amp) {
     const r = rng(seed), a = [], rg = rangeOf(f);
-    for (let i = 0; i < count; i++) {
-      a.push(Object.assign({ x: Math.round(r() * rg), n: nMin + Math.floor(r() * (nMax - nMin + 1)), ph: r() * 6.28 }, opts));
-    }
+    for (let i = 0; i < count; i++) a.push({ x: r() * rg, len: lMin + r() * (lMax - lMin), w, ph: r() * TAU, amp });
     return a;
   }
-
-  const midKelp = genKelp(11, 0.55, 34, 9, 24, { w: 3, seg: 4, amp: 0.16, leaf: true });
-  const fgKelp = genKelp(13, 1.35, 9, 26, 40, { w: 5, seg: 5, amp: 0.22, leaf: true });
+  const midKelp = genKelp(11, 0.55, 34, 40, 105, 3.2, 1);
+  const fgKelp = genKelp(13, 1.35, 9, 110, 200, 8, 0.9);
   const mainKelp = [];
   {
     const r = rng(21);
-    for (let c = 0; c < 22; c++) {
-      const cx = 230 + r() * (W - 260), cnt = 1 + Math.floor(r() * 3);
-      for (let j = 0; j < cnt; j++) {
-        mainKelp.push({ x: Math.round(cx + (r() - 0.5) * 16), n: 10 + Math.floor(r() * 18), ph: r() * 6.28, w: 3, seg: 4, amp: 0.18, leaf: true });
-      }
+    for (let c = 0; c < 24; c++) {
+      const cx = 230 + r() * (W - 260), n = 1 + Math.floor(r() * 3);
+      for (let j = 0; j < n; j++) mainKelp.push({ x: cx + (r() - 0.5) * 16, len: 45 + r() * 75, w: 3.6, ph: r() * TAU, amp: 1 });
     }
   }
   const grass = [];
   {
     const r = rng(22);
-    for (let i = 0; i < 90; i++) {
-      grass.push({ x: Math.round(60 + r() * (W - 80)), n: 2 + Math.floor(r() * 3), ph: r() * 6.28, w: 1, seg: 3, amp: 0.3, leaf: false });
-    }
+    for (let i = 0; i < 90; i++) grass.push({ x: 60 + r() * (W - 80), len: 8 + r() * 9, w: 1.3, ph: r() * TAU, amp: 2.2 });
   }
 
-  // ---------- rocks and sand speckles ----------
-  const rocks = [];
-  {
-    const r = rng(31);
-    for (let i = 0; i < 16; i++) rocks.push({ x: Math.round(200 + r() * (W - 240)), a: 7 + Math.floor(r() * 10), h: 5 + Math.floor(r() * 8) });
-  }
-  const speck = [];
-  {
-    const r = rng(41);
-    for (let i = 0; i < 420; i++) speck.push([Math.floor(r() * W), 3 + Math.floor(r() * 40), r() < 0.5 ? 0 : 1]);
-  }
-  function drawRock(ctx, cx, baseY, a, h) {
-    for (let j = h - 1; j >= 0; j--) {
-      const hw = Math.round(a * Math.sqrt(1 - Math.pow((j + 0.5) / h, 2)));
-      if (hw < 1) continue;
-      const y = baseY - j - 1;
-      ctx.fillStyle = COL.rock[0]; ctx.fillRect(cx - hw, y, hw * 2, 1);
-      ctx.fillStyle = COL.rock[1]; ctx.fillRect(cx - hw, y, Math.max(1, Math.round(hw * 0.5)), 1);
-      ctx.fillStyle = COL.rock[2]; ctx.fillRect(cx + hw - Math.max(1, Math.round(hw * 0.3)), y, Math.max(1, Math.round(hw * 0.3)), 1);
+  // ---------- rocks ----------
+  function drawRock(ctx, rk, sx, baseY) {
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath(); ctx.ellipse(sx + 1, baseY + 0.5, rk.a * 1.05, 1.6, 0, 0, TAU); ctx.fill();
+    const P = [];
+    for (let k = 0; k <= 8; k++) {
+      const ang = Math.PI + (Math.PI * k) / 8;
+      P.push(sx + Math.cos(ang) * rk.a * rk.pts[k], baseY + 0.8 + Math.sin(ang) * rk.h * rk.pts[k]);
+    }
+    ctx.beginPath();
+    ctx.moveTo(P[0], baseY + 1);
+    for (let k = 0; k < 8; k++) {
+      const mx = (P[k * 2] + P[k * 2 + 2]) / 2, my = (P[k * 2 + 1] + P[k * 2 + 3]) / 2;
+      ctx.quadraticCurveTo(P[k * 2], P[k * 2 + 1], mx, my);
+    }
+    ctx.lineTo(P[16], P[17]); ctx.lineTo(P[16], baseY + 1); ctx.closePath();
+    const g = ctx.createLinearGradient(sx - rk.a, baseY - rk.h, sx + rk.a, baseY);
+    g.addColorStop(0, '#93a3b4'); g.addColorStop(0.55, '#5d6e80'); g.addColorStop(1, '#3a4856');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = 'rgba(20,30,40,0.35)'; ctx.lineWidth = 0.4; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.beginPath(); ctx.ellipse(sx - rk.a * 0.3, baseY - rk.h * 0.62, rk.a * 0.35, rk.h * 0.16, -0.4, 0, TAU); ctx.fill();
+    if (rk.moss) {
+      ctx.fillStyle = 'rgba(64,160,90,0.55)';
+      ctx.beginPath(); ctx.ellipse(sx + rk.a * 0.15, baseY - rk.h * 0.85, rk.a * 0.45, rk.h * 0.16, 0.2, 0, TAU); ctx.fill();
     }
   }
 
   // ---------- hills / dunes ----------
-  const farH = (x) => 46 + 24 * Math.sin(x * 0.011 + 1) + 16 * Math.sin(x * 0.029 + 4) + 8 * Math.sin(x * 0.071);
-  const duneH = (x) => 14 + 8 * Math.sin(x * 0.02 + 2) + 5 * Math.sin(x * 0.05);
-  function drawHills(ctx, cam, f, baseY, col, hFn, step) {
+  const farH = (x) => 52 + 26 * Math.sin(x * 0.011 + 1) + 17 * Math.sin(x * 0.029 + 4) + 8 * Math.sin(x * 0.071);
+  const duneH = (x) => 16 + 9 * Math.sin(x * 0.02 + 2) + 5 * Math.sin(x * 0.05);
+  function drawHills(ctx, cam, f, baseY, hFn, c0, c1, reach) {
     const cx = camXl(cam, f), cy = camYl(cam, f);
-    ctx.fillStyle = col;
-    for (let sx = 0; sx < VW; sx += step) {
-      const top = baseY - Math.round(hFn(sx + cx)) - cy;
-      if (top < VH) ctx.fillRect(sx, top, step, VH - top);
-    }
+    const top = baseY - reach - cy;
+    const g = ctx.createLinearGradient(0, top, 0, baseY - cy + 6);
+    g.addColorStop(0, c0); g.addColorStop(1, c1);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(-2, VH + 10);
+    for (let sx = -2; sx <= VW + 6; sx += 4) ctx.lineTo(sx, baseY - hFn(sx + cx) - cy);
+    ctx.lineTo(VW + 6, VH + 10);
+    ctx.closePath(); ctx.fill();
   }
 
   // ---------- sky ----------
-  const clouds = [[30, 7, 0], [150, 18, 1], [250, 5, 2]];
-  function cloud(ctx, x, y) {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x + 6, y, 12, 3); ctx.fillRect(x + 2, y + 3, 22, 3); ctx.fillRect(x, y + 6, 26, 3);
-    ctx.fillStyle = '#d3eefb';
-    ctx.fillRect(x + 2, y + 9, 22, 1);
+  function puff(ctx, x, y, s) {
+    const parts = [[-11, 2, 9, 4.2], [0, -1.5, 12, 6.4], [11, 1, 9.5, 4.8], [-2, 3.2, 17, 3.6]];
+    ctx.fillStyle = 'rgba(190,222,242,0.55)';
+    for (const p of parts) { ctx.beginPath(); ctx.ellipse(x + p[0] * s, y + (p[1] + 1.6) * s, p[2] * s, p[3] * s, 0, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,255,255,0.96)';
+    for (const p of parts) { ctx.beginPath(); ctx.ellipse(x + p[0] * s, y + p[1] * s, p[2] * s, p[3] * s, 0, 0, TAU); ctx.fill(); }
   }
+  const clouds = [[30, 14, 1.0, 2.2], [160, 30, 0.8, 1.6], [270, 10, 1.1, 2.8], [110, 6, 0.6, 1.2]];
   function drawSky(ctx, cam, t) {
-    if (cam.iy > SURF + 2) return;
-    const oy = -cam.iy;
-    const sx = 250 - Math.round(cam.ix * 0.05);
-    disc(ctx, sx, 16 + oy, 13, '#f3fbff');
-    disc(ctx, sx, 16 + oy, 9, '#fff4b8');
-    disc(ctx, sx, 16 + oy, 6, '#fffbe0');
+    const sy = SURF - cam.y;
+    const g = ctx.createLinearGradient(0, sy - 70, 0, sy);
+    g.addColorStop(0, '#4fb0ea'); g.addColorStop(0.65, '#a9dcf5'); g.addColorStop(1, '#eaf9ff');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+    if (sy < -40) return;
+    // sun with glow
+    const sx = 250 - cam.x * 0.05, syy = 28 - cam.y;
+    const sg = ctx.createRadialGradient(sx, syy, 0, sx, syy, 46);
+    sg.addColorStop(0, 'rgba(255,250,210,1)'); sg.addColorStop(0.18, 'rgba(255,245,180,0.85)');
+    sg.addColorStop(0.45, 'rgba(255,240,170,0.25)'); sg.addColorStop(1, 'rgba(255,240,170,0)');
+    ctx.fillStyle = sg; ctx.fillRect(sx - 50, syy - 50, 100, 100);
+    // far island on the horizon
+    ctx.fillStyle = 'rgba(120,175,190,0.55)';
+    ctx.beginPath(); ctx.moveTo(-2 - cam.x * 0.08 + 150, sy + 1);
+    for (let i = 0; i <= 40; i++) { const x = 150 + i * 3 - cam.x * 0.08; ctx.lineTo(x, sy - Math.max(0, Math.sin(i / 40 * Math.PI)) * (9 + 3 * Math.sin(i * 0.9))); }
+    ctx.lineTo(150 + 120 - cam.x * 0.08, sy + 1); ctx.closePath(); ctx.fill();
     for (const c of clouds) {
-      const x = mod(c[0] + t * (2 + c[2]) - cam.ix * 0.15, VW + 60) - 40;
-      cloud(ctx, Math.round(x), c[1] + oy);
+      const x = mod(c[0] + t * c[3] - cam.x * 0.15, VW + 90) - 45;
+      puff(ctx, x, c[1] - cam.y, c[2]);
     }
   }
 
   // ---------- light rays, fish, snow ----------
   const rayDefs = [];
-  { const r = rng(51); for (let i = 0; i < 6; i++) rayDefs.push({ x: r() * (VW + 160), w: 12 + r() * 20, ph: r() * 6.28 }); }
+  { const r = rng(51); for (let i = 0; i < 7; i++) rayDefs.push({ x: r() * (VW + 160), w: 10 + r() * 26, ph: r() * TAU, a: 0.09 + r() * 0.08 }); }
   function drawRays(ctx, cam, t) {
-    const sy0 = SURF - cam.iy, len = 220;
+    const sy0 = SURF - cam.y, len = 240;
     if (sy0 + len < 0 || sy0 > VH) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     for (const r of rayDefs) {
-      const x0 = mod(r.x - cam.ix * 0.2, VW + 160) - 100 + Math.sin(t * 0.3 + r.ph) * 6;
+      const x0 = mod(r.x - cam.x * 0.2, VW + 160) - 100 + Math.sin(t * 0.3 + r.ph) * 7;
+      const sh = 0.32 + Math.sin(t * 0.2 + r.ph) * 0.04;
       const g = ctx.createLinearGradient(0, sy0, 0, sy0 + len);
-      g.addColorStop(0, 'rgba(255,255,255,0.17)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
+      g.addColorStop(0, 'rgba(210,245,255,' + r.a + ')');
+      g.addColorStop(1, 'rgba(210,245,255,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.moveTo(x0, sy0); ctx.lineTo(x0 + r.w, sy0);
-      ctx.lineTo(x0 + r.w + len * 0.35, sy0 + len); ctx.lineTo(x0 + len * 0.35, sy0 + len);
+      ctx.lineTo(x0 + r.w * 1.6 + len * sh, sy0 + len); ctx.lineTo(x0 + len * sh, sy0 + len);
       ctx.closePath(); ctx.fill();
     }
+    ctx.restore();
   }
 
   const schools = [];
   {
     const r = rng(61);
     for (let s = 0; s < 2; s++) {
-      const dir = s ? -1 : 1, by = 110 + r() * 150, bx = r() * 900, sp = 9 + r() * 5, fish = [];
-      for (let i = 0; i < 8; i++) fish.push([(r() - 0.5) * 34, (r() - 0.5) * 20, r() * 6.28]);
+      const dir = s ? -1 : 1, by = 150 + r() * 150, bx = r() * 900, sp = 9 + r() * 5, fish = [];
+      for (let i = 0; i < 9; i++) fish.push([(r() - 0.5) * 40, (r() - 0.5) * 22, r() * TAU]);
       schools.push({ dir, by, bx, sp, fish });
     }
   }
@@ -219,26 +281,29 @@
     const f = 0.55, cx = camXl(cam, f), cy = camYl(cam, f), R = rangeOf(f) + 60;
     for (const s of schools) {
       for (const p of s.fish) {
-        const wx = mod(s.bx + s.dir * s.sp * t + p[0], R) - 30;
-        const sx = Math.round(wx - cx), sy = Math.round(s.by + p[1] + Math.sin(t * 1.6 + p[2]) * 2 - cy);
-        if (sx < -8 || sx > VW + 8 || sy < -4 || sy > VH + 4) continue;
-        const d = s.dir, flick = Math.sin(t * 9 + p[2]) > 0 ? 1 : 0;
-        ctx.fillStyle = '#6fb3cf'; ctx.fillRect(sx, sy, 5, 2);
-        ctx.fillStyle = '#a9e0f0'; ctx.fillRect(sx + 1, sy + 2, 3, 1);
-        ctx.fillStyle = '#6fb3cf'; ctx.fillRect(d > 0 ? sx - 2 : sx + 5, sy - flick + 1, 2, 2 + flick);
-        ctx.fillStyle = '#10243a'; ctx.fillRect(d > 0 ? sx + 4 : sx, sy, 1, 1);
+        const x = mod(s.bx + s.dir * s.sp * t + p[0], R) - 30 - cx;
+        const y = s.by + p[1] + Math.sin(t * 1.6 + p[2]) * 2 - cy;
+        if (x < -10 || x > VW + 10 || y < -6 || y > VH + 6) continue;
+        ctx.save(); ctx.translate(x, y); ctx.scale(s.dir, 1);
+        const flick = Math.sin(t * 9 + p[2]) * 0.9;
+        ctx.fillStyle = '#86c5dc';
+        ctx.beginPath(); ctx.moveTo(-2.4, 0); ctx.lineTo(-5.4, -1.8 + flick); ctx.lineTo(-5.4, 1.8 + flick); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(0, 0, 3.2, 1.45, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#c4ecf7'; ctx.beginPath(); ctx.ellipse(0.2, 0.55, 2.4, 0.6, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#10243a'; ctx.beginPath(); ctx.arc(1.9, -0.3, 0.38, 0, TAU); ctx.fill();
+        ctx.restore();
       }
     }
   }
 
   const snow = [];
-  { const r = rng(71); for (let i = 0; i < 40; i++) snow.push([r() * VW, r() * VH, 2 + r() * 4, 3 + r() * 5]); }
+  { const r = rng(71); for (let i = 0; i < 60; i++) snow.push([r() * VW, r() * VH, 2 + r() * 4, 0.3 + r() * 0.45]); }
   function drawSnow(ctx, cam, t) {
-    ctx.fillStyle = 'rgba(210,240,255,0.45)';
+    ctx.fillStyle = 'rgba(215,242,255,0.5)';
     for (const p of snow) {
-      const x = mod(p[0] - cam.ix * 1.1 + Math.sin(t * 0.5 + p[1]) * 6, VW);
-      const y = mod(p[1] - cam.iy * 1.1 + t * p[2] * 0.6, VH);
-      ctx.fillRect(Math.floor(x), Math.floor(y), 1, 1);
+      const x = mod(p[0] - cam.x * 1.1 + Math.sin(t * 0.5 + p[1]) * 6, VW);
+      const y = mod(p[1] - cam.y * 1.1 + t * p[2] * 0.6, VH);
+      ctx.beginPath(); ctx.arc(x, y, p[3], 0, TAU); ctx.fill();
     }
   }
 
@@ -246,127 +311,77 @@
   const art = (OG.art = {});
 
   art.back = function (ctx, cam, t) {
-    ctx.fillStyle = '#e3f8ff';
-    ctx.fillRect(0, 0, VW, VH);
-    for (const b of skyBands) {
-      const sy = b[0] - cam.iy;
-      if (sy >= VH || sy + 4 <= 0) continue;
-      ctx.fillStyle = b[1]; ctx.fillRect(0, sy, VW, 4);
-    }
     drawSky(ctx, cam, t);
-    for (const b of bands) {
-      const sy = b[0] - cam.iy;
-      if (sy >= VH) break;
-      if (sy + BAND <= 0) continue;
-      ctx.fillStyle = b[1]; ctx.fillRect(0, sy, VW, BAND + 1);
-    }
-    drawHills(ctx, cam, 0.25, FLOOR + 14, COL.far, farH, 2);
+    const sy = SURF - cam.y;
+    const wg = ctx.createLinearGradient(0, sy, 0, H - cam.y);
+    wg.addColorStop(0, '#45c4ea'); wg.addColorStop(0.18, '#2b9fd3'); wg.addColorStop(0.5, '#1370a9');
+    wg.addColorStop(0.8, '#0a3f78'); wg.addColorStop(1, '#061f45');
+    ctx.fillStyle = wg;
+    ctx.fillRect(0, Math.max(0, sy), VW, VH);
+    drawHills(ctx, cam, 0.25, FLOOR + 16, farH, '#1a6aa0', '#0d3d6e', 100);
     drawRays(ctx, cam, t);
-    drawHills(ctx, cam, 0.55, FLOOR + 8, COL.dune, duneH, 1);
-    drawKelpList(ctx, midKelp, camXl(cam, 0.55), camYl(cam, 0.55), t, (x) => FLOOR + 8 - Math.round(duneH(x)), COL.midKelp);
+    drawHills(ctx, cam, 0.55, FLOOR + 10, duneH, '#1c7aa0', '#0f4a76', 40);
+    kelpList(ctx, midKelp, camXl(cam, 0.55), camYl(cam, 0.55), t, (x) => FLOOR + 10 - duneH(x), COLS.mid, true);
     drawFish(ctx, cam, t);
   };
 
   art.main = function (ctx, cam, t) {
-    const cx = cam.ix, cy = cam.iy;
-    // seabed
-    for (let sx = 0; sx < VW; sx++) {
-      const wx = sx + cx;
-      if (wx < 0 || wx > W) continue;
-      const sy = floorArr[wx] - cy;
-      if (sy >= VH) continue;
-      ctx.fillStyle = COL.sandTop; ctx.fillRect(sx, sy, 1, 2);
-      ctx.fillStyle = COL.sand; ctx.fillRect(sx, sy + 2, 1, 10);
-      ctx.fillStyle = COL.sandDeep; ctx.fillRect(sx, sy + 12, 1, VH);
+    const cx = cam.x, cy = cam.y;
+    // seabed: sand gradient + bright rim
+    traceFloor(ctx, cam);
+    const sg = ctx.createLinearGradient(0, FLOOR - 14 - cy, 0, FLOOR + 50 - cy);
+    sg.addColorStop(0, '#e6d29a'); sg.addColorStop(0.35, '#cdb37c'); sg.addColorStop(1, '#8d7b56');
+    ctx.fillStyle = sg; ctx.fill();
+    // beach sand is lit by the sun, so brighten near the surface
+    const bg = ctx.createLinearGradient(0, SURF - 10 - cy, 0, SURF + 70 - cy);
+    bg.addColorStop(0, 'rgba(255,246,205,0.55)'); bg.addColorStop(1, 'rgba(255,246,205,0)');
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.beginPath();
+    for (let x = Math.floor(cx / 3) * 3 - 3, first = true; x <= cx + VW + 6; x += 3) {
+      const y = OG.floorY(x) - cy; first ? ctx.moveTo(x - cx, y) : ctx.lineTo(x - cx, y); first = false;
     }
+    ctx.strokeStyle = 'rgba(255,248,215,0.6)'; ctx.lineWidth = 0.9; ctx.stroke();
+    drawCaustics(ctx, cam, t);
     for (const s of speck) {
-      const sx = s[0] - cx, sy = floorArr[s[0]] + s[1] - cy;
-      if (sx < 0 || sx >= VW || sy < 0 || sy >= VH) continue;
-      ctx.fillStyle = COL.speck[s[2]]; ctx.fillRect(sx, sy, 1, 1);
+      const sx = s[0] - cx; if (sx < -1 || sx > VW + 1) continue;
+      const sy = OG.floorY(s[0]) + s[1] - cy; if (sy < 0 || sy > VH) continue;
+      ctx.fillStyle = s[3] ? 'rgba(255,245,200,0.45)' : 'rgba(110,90,55,0.4)';
+      ctx.beginPath(); ctx.arc(sx, sy, s[2], 0, TAU); ctx.fill();
     }
-    for (const r of rocks) {
-      const sx = r.x - cx;
-      if (sx < -20 || sx > VW + 20) continue;
-      drawRock(ctx, sx, floorArr[r.x] + 2 - cy, r.a, r.h);
+    for (const rk of rocks) {
+      const sx = rk.x - cx; if (sx < -30 || sx > VW + 30) continue;
+      drawRock(ctx, rk, sx, OG.floorY(rk.x) + 1 - cy);
     }
-    const base = (x) => floorArr[clamp(x, 0, W)] + 2;
-    drawKelpList(ctx, grass, cx, cy, t, base, COL.grass);
-    drawKelpList(ctx, mainKelp, cx, cy, t, base, COL.kelp);
+    const base = (x) => OG.floorY(x) + 1.5;
+    kelpList(ctx, grass, cx, cy, t, base, COLS.grass, false);
+    kelpList(ctx, mainKelp, cx, cy, t, base, COLS.main, true);
   };
 
   art.surface = function (ctx, cam, t) {
-    const sy = SURF - cam.iy;
-    if (sy < -6 || sy > VH + 2) return;
-    for (let sx = 0; sx < VW; sx++) {
-      const wx = sx + cam.ix;
-      const s = Math.sin(wx * 0.09 + t * 2.2) + Math.sin(wx * 0.23 - t * 1.3) * 0.5;
-      const off = s > 0.9 ? -1 : s < -0.6 ? 1 : 0;
-      ctx.fillStyle = '#d6f6ff'; ctx.fillRect(sx, sy + off, 1, 1);
-      ctx.fillStyle = '#7fd8f2'; ctx.fillRect(sx, sy + off + 1, 1, 2);
-    }
+    const sy = SURF - cam.y;
+    if (sy < -8 || sy > VH + 4) return;
+    const wave = (wx) => sy + Math.sin(wx * 0.09 + t * 2.2) * 0.7 + Math.sin(wx * 0.23 - t * 1.3) * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(0, wave(cam.x));
+    for (let x = 2; x <= VW + 2; x += 2) ctx.lineTo(x, wave(x + cam.x));
+    ctx.lineTo(VW + 2, sy + 3); ctx.lineTo(0, sy + 3); ctx.closePath();
+    ctx.fillStyle = 'rgba(110,205,238,0.5)'; ctx.fill();
+    const g = ctx.createLinearGradient(0, sy, 0, sy + 10);
+    g.addColorStop(0, 'rgba(225,250,255,0.32)'); g.addColorStop(1, 'rgba(225,250,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, sy, VW, 10);
+    ctx.beginPath();
+    for (let x = 0; x <= VW + 2; x += 2) { const y = wave(x + cam.x); x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.strokeStyle = 'rgba(240,253,255,0.95)'; ctx.lineWidth = 0.8; ctx.stroke();
   };
 
   art.front = function (ctx, cam, t) {
-    drawKelpList(ctx, fgKelp, camXl(cam, 1.35), camYl(cam, 1.35), t, () => FLOOR + 20, COL.fgKelp);
+    kelpList(ctx, fgKelp, camXl(cam, 1.35), camYl(cam, 1.35), t, () => FLOOR + 34, COLS.fg, true);
     drawSnow(ctx, cam, t);
     const depth = clamp((cam.y + VH / 2 - SURF) / (H - SURF), 0, 1);
-    ctx.fillStyle = 'rgba(4,16,36,' + (0.38 * depth).toFixed(3) + ')';
+    ctx.fillStyle = 'rgba(3,14,34,' + (0.4 * depth).toFixed(3) + ')';
     ctx.fillRect(0, 0, VW, VH);
-  };
-
-  // ---------- otter sprite ----------
-  // Built from ellipses, shaded and outlined automatically. Faces right. 34x18, origin at (17,9).
-  OG.OTTER_W = 34; OG.OTTER_H = 18;
-  OG.makeOtterFrames = function () {
-    const PAL = { 1: '#8a5a36', 2: '#bf8f58', 3: '#efdcb4', 4: '#1d1410', 5: '#ffffff', 6: '#3a2114', 7: '#a87548', 8: '#6a4226' };
-    const w = OG.OTTER_W, h = OG.OTTER_H, frames = [];
-    for (let f = 0; f < 2; f++) {
-      const g = [];
-      for (let y = 0; y < h; y++) g.push(new Uint8Array(w));
-      const ell = (cx, cy, rx, ry, v, only) => {
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-          const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
-          if (dx * dx + dy * dy <= 1 && (!only || g[y][x] === only)) g[y][x] = v;
-        }
-      };
-      const wig = f ? 1 : -1;
-      ell(9, 9.5, 5, 3, 1);                       // tail base
-      ell(6, 9.5 + wig, 3.5, 2, 1);               // tail middle
-      ell(3.6, 9.5 + wig * 1.7, 2.2, 1.2, 1);     // tail tip
-      ell(16.5, 9.5, 9.5, 5.6, 1);                // body
-      ell(26, 8, 6, 4.6, 1);                      // head
-      ell(11, 14.6, 3.4, 1.6, 1);                 // hind paddle
-      ell(22, 13.5, 2.4, 1.6, 1);                 // front paw
-      ell(23, 3.6, 1.5, 1.3, 1);                  // ear
-      ell(17.5, 12, 7, 2.6, 2, 1);                // belly
-      ell(28, 9, 4, 3.2, 3, 1);                   // muzzle / face
-      ell(27, 6, 3.2, 1.6, 3, 1);                 // pale crown
-      // top highlight and bottom shade on brown pixels
-      const src = g.map((row) => row.slice());
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        if (src[y][x] !== 1) continue;
-        if (y === 0 || src[y - 1][x] === 0) g[y][x] = 7;
-        else if (y === h - 1 || src[y + 1][x] === 0) g[y][x] = 8;
-      }
-      // eye (with sparkle) and nose
-      g[6][28] = 5; g[6][29] = 4; g[7][28] = 4; g[7][29] = 4;
-      g[8][31] = 4; g[8][32] = 4; g[9][31] = 4; g[9][32] = 4;
-      // outline
-      const fill = g.map((row) => row.slice());
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        if (fill[y][x]) continue;
-        if ((x > 0 && fill[y][x - 1]) || (x < w - 1 && fill[y][x + 1]) || (y > 0 && fill[y - 1][x]) || (y < h - 1 && fill[y + 1][x])) g[y][x] = 6;
-      }
-      const c = document.createElement('canvas');
-      c.width = w; c.height = h;
-      const cc = c.getContext('2d');
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        if (!g[y][x]) continue;
-        cc.fillStyle = PAL[g[y][x]];
-        cc.fillRect(x, y, 1, 1);
-      }
-      frames.push(c);
-    }
-    return frames;
+    const vg = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.5, VW / 2, VH / 2, VH * 1.15);
+    vg.addColorStop(0, 'rgba(0,8,24,0)'); vg.addColorStop(1, 'rgba(0,8,24,0.5)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
   };
 })();

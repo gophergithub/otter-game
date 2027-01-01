@@ -1,0 +1,167 @@
+// Vector sprites: the otter, food items (clam, urchin, crab), a stone, and button glyphs.
+// All are drawn at a given position in world units. The otter faces right in local space.
+(function () {
+  'use strict';
+  const OG = (window.OG = window.OG || {});
+  const TAU = Math.PI * 2;
+  function E(ctx, cx, cy, rx, ry, rot) { ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, rot || 0, 0, TAU); }
+
+  // ---------- food ----------
+  OG.drawClam = function (ctx, x, y, s, t, gold) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; E(ctx, 0, 0.7, 5, 1.1); ctx.fill();
+    const g = ctx.createLinearGradient(0, -6, 0, 0);
+    if (gold) { g.addColorStop(0, '#fff3b0'); g.addColorStop(1, '#f2b82e'); } else { g.addColorStop(0, '#f8dde3'); g.addColorStop(1, '#d98aa1'); }
+    ctx.fillStyle = g; ctx.strokeStyle = gold ? '#a56a10' : '#8e4a63'; ctx.lineWidth = 0.45; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-1.2, 0.2); ctx.arc(0, 0, 5.4, Math.PI * 1.06, Math.PI * 1.94); ctx.lineTo(1.2, 0.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = gold ? 'rgba(165,106,16,0.6)' : 'rgba(142,74,99,0.6)'; ctx.lineWidth = 0.35;
+    for (let k = 0; k < 5; k++) { const a = Math.PI * (1.2 + 0.15 * k); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 5.2, Math.sin(a) * 5.2); ctx.stroke(); }
+    if (t !== undefined && !gold) { // twinkle so it reads as collectible
+      const tw = Math.max(0, Math.sin(t * 2.4));
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.85 * tw) + ')';
+      ctx.beginPath(); const sx = 3.6, sy = -7.4, r = 1.6 * tw + 0.2;
+      ctx.moveTo(sx, sy - r); ctx.lineTo(sx + r * 0.3, sy - r * 0.3); ctx.lineTo(sx + r, sy); ctx.lineTo(sx + r * 0.3, sy + r * 0.3);
+      ctx.lineTo(sx, sy + r); ctx.lineTo(sx - r * 0.3, sy + r * 0.3); ctx.lineTo(sx - r, sy); ctx.lineTo(sx - r * 0.3, sy - r * 0.3); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  OG.drawUrchin = function (ctx, x, y, s, t) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; E(ctx, 0, 0.7, 4.6, 1); ctx.fill();
+    ctx.strokeStyle = '#2c1646'; ctx.lineWidth = 0.5; ctx.lineCap = 'round';
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * TAU, len = 4.7 + (i % 2) * 1 + Math.sin((t || 0) * 2 + i) * 0.15;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * 2.4, -3 + Math.sin(a) * 2.4); ctx.lineTo(Math.cos(a) * len, -3 + Math.sin(a) * len); ctx.stroke();
+    }
+    const g = ctx.createRadialGradient(-0.9, -3.9, 0.3, 0, -3, 3.4);
+    g.addColorStop(0, '#a274d6'); g.addColorStop(1, '#4b2a78');
+    ctx.fillStyle = g; E(ctx, 0, -3, 3.1, 3.1); ctx.fill();
+    ctx.restore();
+  };
+
+  OG.drawCrab = function (ctx, x, y, s, t, dir, scuttle) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; E(ctx, 0, 0.6, 5.6, 1); ctx.fill();
+    ctx.strokeStyle = '#a23a20'; ctx.lineWidth = 0.55; ctx.lineCap = 'round';
+    for (const sd of [-1, 1]) for (let j = 0; j < 3; j++) {
+      const w = Math.sin(t * 13 + j * 1.7 + sd) * scuttle;
+      ctx.beginPath(); ctx.moveTo(sd * 2.2, -1.6 + j * 0.5); ctx.lineTo(sd * (4.6 + j * 0.3), -0.3 + w * 0.4); ctx.lineTo(sd * (5.4 + j * 0.5), 0.5); ctx.stroke();
+    }
+    ctx.lineWidth = 0.8;
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sd * 3.4, -3); ctx.lineTo(sd * 5.6, -5.1 + Math.sin(t * 3 + sd) * 0.3); ctx.stroke(); }
+    const g = ctx.createLinearGradient(0, -5, 0, 0);
+    g.addColorStop(0, '#ff9a6c'); g.addColorStop(1, '#d9452b');
+    ctx.fillStyle = g; ctx.strokeStyle = '#8f2a18'; ctx.lineWidth = 0.4;
+    E(ctx, 0, -2.3, 4.3, 2.7); ctx.fill(); ctx.stroke();
+    for (const sd of [-1, 1]) {
+      ctx.fillStyle = '#ef6a42'; E(ctx, sd * 6, -5.6, 1.9, 1.6, sd * 0.4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#8f2a18'; ctx.beginPath(); ctx.moveTo(sd * 6.4, -5.7); ctx.lineTo(sd * 7.6, -6.6); ctx.lineTo(sd * 7.4, -5.2); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#c9472a'; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.moveTo(sd * 1.2, -4.6); ctx.lineTo(sd * 1.5, -6); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sd * 1.5, -6.2, 0.75, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(sd * 1.5 + (dir || 0) * 0.15, -6.2, 0.38, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  OG.drawStone = function (ctx, x, y, s) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    const g = ctx.createLinearGradient(-5, -3, 5, 3);
+    g.addColorStop(0, '#a7b3bf'); g.addColorStop(1, '#5e6b78');
+    ctx.fillStyle = g; ctx.strokeStyle = '#3a4550'; ctx.lineWidth = 0.4;
+    ctx.beginPath(); ctx.moveTo(-5, 1); ctx.quadraticCurveTo(-5.4, -2.6, -1.5, -3.2); ctx.quadraticCurveTo(3.5, -3.6, 5.2, -0.4); ctx.quadraticCurveTo(5.6, 2.4, 1.5, 3); ctx.quadraticCurveTo(-3.5, 3.4, -5, 1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.3)'; E(ctx, -1.6, -1.5, 2.2, 0.8, -0.3); ctx.fill();
+    ctx.restore();
+  };
+
+  OG.drawItem = function (ctx, type, x, y, s, t) {
+    if (type === 'clam') OG.drawClam(ctx, x, y, s, t);
+    else if (type === 'urchin') OG.drawUrchin(ctx, x, y, s, t);
+    else OG.drawCrab(ctx, x, y, s, t, 0, 0.4);
+  };
+
+  // ---------- the otter ----------
+  // p: { x, y, face(+1/-1), tilt(rad, + = nose down), phase, flip(0..1, 1 = on back), moving, shiver, t }
+  OG.drawOtter = function (ctx, p) {
+    const wag = Math.sin(p.phase * 3.2) * (p.moving ? 3.6 : 1.6);
+    const pad = Math.sin(p.phase * 3.2 + 1.2);
+    const OUT = '#3a2114';
+    ctx.save();
+    ctx.translate(p.x + (p.shiver ? Math.sin(p.t * 60) * 0.3 : 0), p.y);
+    ctx.scale(p.face * 0.8, 0.8);
+    ctx.rotate(p.tilt);
+    ctx.scale(1, Math.cos(Math.PI * p.flip) || 0.001);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+
+    // tail: tapered ribbon that swings
+    const tg = ctx.createLinearGradient(-9, 0, -27, 0);
+    tg.addColorStop(0, '#7a4e2e'); tg.addColorStop(1, '#5a3921');
+    ctx.beginPath();
+    for (let i = 0; i <= 10; i++) { const u = i / 10, x = -8 - u * 19, y = wag * u * u, w = 3.2 * (1 - u) + 0.8; i ? ctx.lineTo(x, y - w) : ctx.moveTo(x, y - w); }
+    for (let i = 10; i >= 0; i--) { const u = i / 10, x = -8 - u * 19, y = wag * u * u, w = 3.2 * (1 - u) + 0.8; ctx.lineTo(x, y + w); }
+    ctx.closePath(); ctx.fillStyle = tg; ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 0.55; ctx.stroke();
+
+    // hind paddle
+    ctx.fillStyle = '#5a3921'; E(ctx, -8.5, 5.4, 4.3, 1.9, 0.25 + pad * 0.5); ctx.fill(); ctx.stroke();
+
+    // body
+    const bg = ctx.createLinearGradient(0, -7, 0, 7);
+    bg.addColorStop(0, '#a36c41'); bg.addColorStop(0.5, '#8a5a36'); bg.addColorStop(1, '#68432a');
+    ctx.fillStyle = bg; E(ctx, 0, 0, 12.6, 6.7); ctx.fill();
+    ctx.save(); E(ctx, 0, 0, 12.6, 6.7); ctx.clip();
+    ctx.fillStyle = 'rgba(214,168,108,0.85)'; E(ctx, 2, 4, 10.5, 3.6); ctx.fill();
+    ctx.fillStyle = 'rgba(255,220,170,0.18)'; E(ctx, -2, -4.2, 9, 1.4); ctx.fill();
+    ctx.restore();
+    E(ctx, 0, 0, 12.6, 6.7); ctx.strokeStyle = OUT; ctx.lineWidth = 0.6; ctx.stroke();
+
+    // head
+    const hg = ctx.createLinearGradient(0, -7, 0, 5);
+    hg.addColorStop(0, '#a66f42'); hg.addColorStop(1, '#7c5030');
+    ctx.fillStyle = hg; E(ctx, 13.6, -1.2, 7.3, 5.9); ctx.fill();
+    ctx.save(); E(ctx, 13.6, -1.2, 7.3, 5.9); ctx.clip();
+    ctx.fillStyle = 'rgba(233,208,160,0.95)'; E(ctx, 15.4, -4.6, 5.6, 3.3); ctx.fill();
+    ctx.fillStyle = '#f4e6c8'; E(ctx, 18.4, 1.5, 4.4, 3.3); ctx.fill();
+    ctx.restore();
+    E(ctx, 13.6, -1.2, 7.3, 5.9); ctx.strokeStyle = OUT; ctx.lineWidth = 0.6; ctx.stroke();
+
+    // ear
+    ctx.fillStyle = '#86562f'; E(ctx, 10.6, -6, 1.8, 1.7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#d7a486'; E(ctx, 10.8, -5.9, 0.9, 0.8); ctx.fill();
+
+    // face
+    ctx.fillStyle = 'rgba(240,140,130,0.32)'; E(ctx, 15.6, 0.7, 1.7, 1.05); ctx.fill();
+    ctx.fillStyle = '#1b100c'; E(ctx, 16.2, -2.6, 1.55, 1.9); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(16.7, -3.3, 0.58, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(15.7, -1.8, 0.27, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#1b100c'; E(ctx, 21.5, -0.2, 1.55, 1.2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.65)'; E(ctx, 21.1, -0.6, 0.5, 0.3); ctx.fill();
+    ctx.strokeStyle = '#4a2a1a'; ctx.lineWidth = 0.35; ctx.beginPath(); ctx.moveTo(20.6, 1.3); ctx.quadraticCurveTo(19.6, 2.8, 18, 2.2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 0.22;
+    for (const w of [[25.6, -1.2], [26, 1.3], [24.8, 3.4]]) { ctx.beginPath(); ctx.moveTo(19.8, 1.2); ctx.lineTo(w[0], w[1]); ctx.stroke(); }
+
+    // front paw
+    ctx.fillStyle = '#74492b'; E(ctx, 9.5, 5.5, 2.9, 1.8, 0.15); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 0.5; ctx.stroke();
+    ctx.restore();
+  };
+
+  // ---------- button glyphs ----------
+  OG.drawGlyph = function (ctx, x, y, device, btn, s) {
+    s = s || 1;
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    if (device === 'pad') {
+      const col = { A: '#58b947', B: '#e1453d', X: '#3f7fe0', Y: '#e8b422' }[btn] || '#888';
+      ctx.fillStyle = col; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 5.4px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(btn, 0, 0.3);
+    } else {
+      const label = device === 'touch' ? '' : btn === 'A' ? 'E' : btn === 'B' ? 'Space' : btn;
+      const w = label.length > 1 ? 13 : 7.4;
+      ctx.fillStyle = '#f2f2f2'; ctx.strokeStyle = '#8a8f98'; ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.roundRect(-w / 2, -3.8, w, 7.6, 1.6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#2a2f38'; ctx.font = 'bold 4.8px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, 0, 0.3);
+    }
+    ctx.restore();
+  };
+})();

@@ -1,120 +1,207 @@
-// Input: keyboard, floating touch joystick (mouse drag works too), gamepad.
-// Exposes OG.input with x, y in -1..1 and boost (bool). Call OG.input.update() once per frame.
+// Input: Xbox/standard gamepad, keyboard, mouse (hold to swim toward the cursor), and touch.
+// Exposes OG.input. Call OG.input.update() once per frame, then read:
+//   x, y            movement, -1..1 (already deadzoned)
+//   lookX, lookY    right stick, for camera look-ahead
+//   boost           held
+//   *Pressed        one-frame edges: action, boost, click, pause, fs (fullscreen), any
+//   device          'pad' | 'kb' | 'touch' (last used; decides which button glyphs to show)
+//   source          which device is driving movement right now ('mouse' matters for crack mode)
 (function () {
   'use strict';
   const OG = (window.OG = window.OG || {});
-  const inp = (OG.input = { x: 0, y: 0, boost: false });
+  const inp = (OG.input = {
+    x: 0, y: 0, lookX: 0, lookY: 0, moveStrength: 0, source: 'none',
+    boost: false, action: false,
+    actionPressed: false, boostPressed: false, clickPressed: false,
+    pausePressed: false, fsPressed: false, anyPressed: false,
+    device: 'kb', padConnected: false, padEvent: null,
+  });
 
   const keys = {};
+  const pq = { action: false, boost: false, click: false, pause: false, fs: false, any: false };
+  const mouse = { x: 0, y: 0, down: false };
+
+  // ---------- keyboard ----------
   addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    inp.device = 'kb';
+    if (!e.repeat) {
+      pq.any = true;
+      if (e.code === 'KeyE' || e.code === 'Enter') pq.action = true;
+      if (e.code === 'Space') pq.boost = true;
+      if (e.code === 'Escape' || e.code === 'KeyP') pq.pause = true;
+      if (e.code === 'KeyF') pq.fs = true;
+    }
     keys[e.code] = true;
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
 
+  // ---------- pointer (mouse + touch) ----------
   const stick = document.getElementById('stick');
   const knob = document.getElementById('knob');
   const boostBtn = document.getElementById('boost');
-  const TRAVEL = 46; // knob travel in CSS px
+  const actBtn = document.getElementById('act');
+  const TRAVEL = 46;
+  let stickId = null, boostId = null, actId = null, ox = 0, oy = 0, tx = 0, ty = 0;
 
-  let stickId = null, boostId = null;
-  let ox = 0, oy = 0; // stick origin
-  let tx = 0, ty = 0; // stick output
-
-  function placeStick(x, y) {
-    stick.style.left = x + 'px';
-    stick.style.top = y + 'px';
-  }
-  function restStick() {
-    placeStick(Math.max(110, innerWidth * 0.12), innerHeight - 110);
-  }
-  function setKnob(dx, dy) {
-    knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
-  }
-  function releaseStick() {
-    stickId = null; tx = ty = 0;
-    stick.classList.remove('active');
-    setKnob(0, 0);
-    restStick();
-  }
-  function releaseBoost() {
-    boostId = null;
-    boostBtn.classList.remove('down');
-  }
+  const placeStick = (x, y) => { stick.style.left = x + 'px'; stick.style.top = y + 'px'; };
+  const restStick = () => placeStick(Math.max(110, innerWidth * 0.12), innerHeight - 110);
+  const setKnob = (dx, dy) => { knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; };
+  function releaseStick() { stickId = null; tx = ty = 0; stick.classList.remove('active'); setKnob(0, 0); restStick(); }
+  function releaseBoost() { boostId = null; boostBtn.classList.remove('down'); }
+  function releaseAct() { actId = null; actBtn.classList.remove('down'); }
   restStick();
   addEventListener('resize', () => { if (stickId === null) restStick(); });
 
   document.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (boostBtn.contains(e.target)) {
-      boostId = e.pointerId;
-      boostBtn.classList.add('down');
-      e.preventDefault();
+    pq.any = true;
+    if (e.pointerType === 'mouse') {
+      inp.device = 'kb';
+      mouse.x = e.clientX; mouse.y = e.clientY;
+      if (e.button === 0) { mouse.down = true; pq.click = true; }
+      if (e.button === 2) pq.action = true;
       return;
     }
+    inp.device = 'touch';
+    document.body.classList.add('touch');
+    if (boostBtn.contains(e.target)) { boostId = e.pointerId; boostBtn.classList.add('down'); pq.boost = true; e.preventDefault(); return; }
+    if (actBtn.contains(e.target)) { actId = e.pointerId; actBtn.classList.add('down'); pq.action = true; pq.click = true; e.preventDefault(); return; }
     if (stickId === null && e.clientX < innerWidth * 0.62) {
-      stickId = e.pointerId;
-      ox = e.clientX; oy = e.clientY;
-      placeStick(ox, oy);
-      stick.classList.add('active');
-      setKnob(0, 0);
-      tx = ty = 0;
+      stickId = e.pointerId; ox = e.clientX; oy = e.clientY;
+      placeStick(ox, oy); stick.classList.add('active'); setKnob(0, 0); tx = ty = 0;
       try { document.documentElement.setPointerCapture(e.pointerId); } catch (_) {}
       e.preventDefault();
     }
   }, { passive: false });
 
   document.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; return; }
     if (e.pointerId !== stickId) return;
     let dx = e.clientX - ox, dy = e.clientY - oy;
     const d = Math.hypot(dx, dy);
     if (d > TRAVEL) { dx = (dx / d) * TRAVEL; dy = (dy / d) * TRAVEL; }
-    setKnob(dx, dy);
-    tx = dx / TRAVEL; ty = dy / TRAVEL;
+    setKnob(dx, dy); tx = dx / TRAVEL; ty = dy / TRAVEL;
     e.preventDefault();
   }, { passive: false });
 
   function up(e) {
+    if (e.pointerType === 'mouse') { if (e.button === 0 || e.type === 'pointercancel') mouse.down = false; return; }
     if (e.pointerId === stickId) releaseStick();
     if (e.pointerId === boostId) releaseBoost();
+    if (e.pointerId === actId) releaseAct();
   }
   document.addEventListener('pointerup', up);
   document.addEventListener('pointercancel', up);
   addEventListener('blur', () => {
     for (const k in keys) keys[k] = false;
-    releaseStick(); releaseBoost();
+    mouse.down = false; releaseStick(); releaseBoost(); releaseAct();
   });
-  // Stop iOS from treating long-press / gestures as page actions.
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('gesturestart', (e) => e.preventDefault());
 
+  // ---------- gamepad (standard mapping: Xbox 360/One/Series pads on Chrome) ----------
+  addEventListener('gamepadconnected', () => { inp.padConnected = true; inp.padEvent = 'connected'; });
+  addEventListener('gamepaddisconnected', () => {
+    const still = (navigator.getGamepads ? Array.from(navigator.getGamepads()) : []).some((g) => g && g.connected);
+    inp.padConnected = still;
+    if (!still) inp.padEvent = 'disconnected';
+  });
+
+  const prev = [];
+  function dz(x, y) {
+    const m = Math.hypot(x, y);
+    if (m < 0.2) return [0, 0];
+    const s = (Math.min(m, 1) - 0.2) / 0.8 / m;
+    return [x * s, y * s];
+  }
+  function pollPad() {
+    const list = navigator.getGamepads ? navigator.getGamepads() : [];
+    let p = null;
+    for (const g of list) if (g && g.connected) { p = g; break; }
+    if (!p) return null;
+    inp.padConnected = true;
+    const now = p.buttons.map((b) => b.pressed || b.value > 0.5);
+    const edge = (i) => !!(now[i] && !prev[i]);
+    const held = (i) => !!now[i];
+    let [x, y] = dz(p.axes[0] || 0, p.axes[1] || 0);
+    const [lx, ly] = dz(p.axes[2] || 0, p.axes[3] || 0);
+    if (held(14)) x -= 1; if (held(15)) x += 1; if (held(12)) y -= 1; if (held(13)) y += 1; // d-pad
+    const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+    const r = {
+      x, y, lx, ly,
+      boost: held(1) || held(6) || held(7) || held(4) || held(5),
+      boostEdge: edge(1) || edge(6) || edge(7),
+      actionEdge: edge(0) || edge(2),
+      startEdge: edge(9), backEdge: edge(8),
+      anyEdge: now.some((v, i) => v && !prev[i]),
+      active: Math.hypot(x, y) > 0.05 || now.some(Boolean),
+    };
+    for (let i = 0; i < now.length; i++) prev[i] = now[i];
+    return r;
+  }
+
+  inp.rumble = function (weak, strong, ms) {
+    try {
+      const list = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (const g of list) {
+        if (g && g.connected && g.vibrationActuator) {
+          g.vibrationActuator.playEffect('dual-rumble', { startDelay: 0, duration: ms, weakMagnitude: weak, strongMagnitude: strong });
+          break;
+        }
+      }
+    } catch (_) {}
+  };
+
+  // ---------- per-frame ----------
   inp.update = function () {
-    let x = 0, y = 0, b = false;
-    if (keys.ArrowLeft || keys.KeyA) x -= 1;
-    if (keys.ArrowRight || keys.KeyD) x += 1;
-    if (keys.ArrowUp || keys.KeyW) y -= 1;
-    if (keys.ArrowDown || keys.KeyS) y += 1;
-    if (keys.Space || keys.ShiftLeft || keys.ShiftRight) b = true;
+    inp.actionPressed = pq.action; inp.boostPressed = pq.boost; inp.clickPressed = pq.click;
+    inp.pausePressed = pq.pause; inp.fsPressed = pq.fs; inp.anyPressed = pq.any;
+    pq.action = pq.boost = pq.click = pq.pause = pq.fs = pq.any = false;
 
-    x += tx; y += ty;
+    let kx = 0, ky = 0;
+    if (keys.ArrowLeft || keys.KeyA) kx -= 1;
+    if (keys.ArrowRight || keys.KeyD) kx += 1;
+    if (keys.ArrowUp || keys.KeyW) ky -= 1;
+    if (keys.ArrowDown || keys.KeyS) ky += 1;
+    let km = Math.hypot(kx, ky); if (km > 1) { kx /= km; ky /= km; }
+    let boost = !!(keys.Space || keys.ShiftLeft || keys.ShiftRight) || boostId !== null;
 
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    for (const p of pads) {
-      if (!p) continue;
-      const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
-      if (Math.hypot(ax, ay) > 0.2) { x += ax; y += ay; }
-      const btn = (i) => p.buttons[i] && p.buttons[i].pressed;
-      if (btn(14)) x -= 1;
-      if (btn(15)) x += 1;
-      if (btn(12)) y -= 1;
-      if (btn(13)) y += 1;
-      if (btn(0) || btn(1) || btn(7)) b = true;
+    // mouse: hold left button to swim toward the cursor
+    let mx = 0, my = 0;
+    if (mouse.down && OG.otterScreenPx) {
+      const o = OG.otterScreenPx();
+      const dx = mouse.x - o.x, dy = mouse.y - o.y, d = Math.hypot(dx, dy);
+      const reach = Math.max(60, o.scale * 22);
+      const m = Math.min(1, Math.max(0, d - o.scale * 3) / reach);
+      if (d > 0) { mx = (dx / d) * m; my = (dy / d) * m; }
     }
 
-    const m = Math.hypot(x, y);
-    if (m > 1) { x /= m; y /= m; }
-    if (m < 0.12) { x = 0; y = 0; }
-    inp.x = x; inp.y = y;
-    inp.boost = b || boostId !== null;
+    const pad = pollPad();
+    let lookX = 0, lookY = 0;
+    if (pad) {
+      lookX = pad.lx; lookY = pad.ly;
+      boost = boost || pad.boost;
+      if (pad.boostEdge) inp.boostPressed = true;
+      if (pad.actionEdge) inp.actionPressed = true;
+      if (pad.startEdge) inp.pausePressed = true;
+      if (pad.backEdge) inp.fsPressed = true;
+      if (pad.anyEdge) inp.anyPressed = true;
+      if (pad.active) inp.device = 'pad';
+    }
+
+    // the strongest source wins
+    const cands = [
+      ['pad', pad ? pad.x : 0, pad ? pad.y : 0],
+      ['kb', kx, ky],
+      ['touch', tx, ty],
+      ['mouse', mx, my],
+    ];
+    let best = ['none', 0, 0], bm = 0.05;
+    for (const c of cands) { const m = Math.hypot(c[1], c[2]); if (m > bm) { bm = m; best = c; } }
+    inp.source = best[0]; inp.x = best[1]; inp.y = best[2];
+    inp.moveStrength = Math.hypot(inp.x, inp.y);
+    inp.lookX = lookX; inp.lookY = lookY;
+    inp.boost = boost;
   };
 })();
