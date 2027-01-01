@@ -631,30 +631,53 @@
 
   // the home raft (upgrade shop)
   OG.RAFTS = [150, 2100, 3950, 5800, 7650]; OG.RAFT_X = 150;
-  function drawRaft(ctx, cam, t, rx) {
+  OG.homeLevel = 1;
+  function drawRaft(ctx, cam, t, rx, idx) {
+    const lvl = idx === 0 ? OG.homeLevel || 1 : 1, planks = idx === 0 ? 2 + lvl : 3, half = planks * 5.75;
     const sx = rx - cam.x;
-    if (sx < -40 || sx > VW + 40) return;
+    if (sx < -half - 40 || sx > VW + half + 40) return;
     const sy = SURF - cam.y + Math.sin(t * 1.6) * 0.5;
     ctx.save(); ctx.translate(sx, sy);
-    for (let i = 0; i < 3; i++) {
-      const x = -17 + i * 11.5, g = ctx.createLinearGradient(0, -3, 0, 3);
+    for (let i = 0; i < planks; i++) {
+      const x = -half + i * 11.5, g = ctx.createLinearGradient(0, -3, 0, 3);
       g.addColorStop(0, '#c99a62'); g.addColorStop(1, '#8a5f34');
       ctx.fillStyle = g; ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 0.5;
       ctx.beginPath(); ctx.roundRect(x, -3.2, 12, 6, 2.6); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#e6c38d'; ctx.beginPath(); ctx.ellipse(x + 1.8, 0, 1, 2, 0, 0, TAU); ctx.fill();
     }
-    ctx.strokeStyle = '#d9c79a'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-17, -1); ctx.lineTo(17, -1); ctx.stroke();
-    ctx.fillStyle = '#6b4a2a'; ctx.fillRect(9, -20, 1.6, 17);
-    ctx.fillStyle = '#ff7a59'; ctx.beginPath(); ctx.moveTo(10.6, -20); ctx.lineTo(19.5, -17 + Math.sin(t * 4) * 0.7); ctx.lineTo(10.6, -14); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#6b4a2a'; ctx.fillRect(-6.4, -9.4, 1.4, 6.4);
+    ctx.strokeStyle = '#d9c79a'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-half, -1); ctx.lineTo(half, -1); ctx.stroke();
+    // flag mast at the right end
+    const mx = half - 8;
+    ctx.fillStyle = '#6b4a2a'; ctx.fillRect(mx, -20, 1.6, 17);
+    ctx.fillStyle = idx === 0 ? '#ff6f91' : '#ff7a59'; ctx.beginPath(); ctx.moveTo(mx + 1.6, -20); ctx.lineTo(mx + 10.5, -17 + Math.sin(t * 4) * 0.7); ctx.lineTo(mx + 1.6, -14); ctx.closePath(); ctx.fill();
+    // little shop sign at the left end
+    const lx = -half + 4;
+    ctx.fillStyle = '#6b4a2a'; ctx.fillRect(lx + 6.6, -9.4, 1.4, 6.4);
     ctx.fillStyle = '#ecdcae'; ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 0.5;
-    ctx.beginPath(); ctx.roundRect(-13, -17, 14, 9.6, 1.6); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(lx, -17, 14, 9.6, 1.6); ctx.fill(); ctx.stroke();
+    if (idx === 0 && lvl >= 2) {   // a cosy hut in the middle
+      const hx = -4;
+      ctx.fillStyle = '#7a5530'; ctx.fillRect(hx - 9, -15, 1.3, 12); ctx.fillRect(hx + 7.8, -15, 1.3, 12);
+      ctx.fillStyle = '#d96b4a'; ctx.strokeStyle = '#7a2e1c'; ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.moveTo(hx - 12, -14.5); ctx.lineTo(hx, -24); ctx.lineTo(hx + 12, -14.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f2a48a'; for (const d of [-6, 0, 6]) { ctx.beginPath(); ctx.moveTo(hx + d - 2, -14.8); ctx.lineTo(hx + d, -21.6 + Math.abs(d) * 0.4); ctx.lineTo(hx + d + 2, -14.8); ctx.fill(); }
+    }
+    if (idx === 0 && lvl >= 3) {   // lanterns and bunting
+      for (const lx2 of [-half + 1.5, half - 2.5]) {
+        ctx.fillStyle = '#6b4a2a'; ctx.fillRect(lx2, -14, 1.2, 11);
+        const p = 0.75 + 0.25 * Math.sin(t * 3 + lx2);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; const rg = ctx.createRadialGradient(lx2 + 0.6, -15, 0, lx2 + 0.6, -15, 13); rg.addColorStop(0, 'rgba(255,215,120,' + 0.6 * p + ')'); rg.addColorStop(1, 'rgba(255,190,80,0)'); ctx.fillStyle = rg; ctx.fillRect(lx2 - 13, -28, 27, 27); ctx.restore();
+        ctx.fillStyle = '#ffe9a6'; ctx.strokeStyle = '#8a5a1e'; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.roundRect(lx2 - 1.4, -17, 4.2, 4.2, 1); ctx.fill(); ctx.stroke();
+      }
+      const cols = ['#ff7a59', '#ffd84a', '#7fd6ff', '#ff8fb0', '#9be58a'];
+      for (let i = 0; i < 9; i++) { const u = i / 8, bx = lerp(-half + 2, half - 2, u), by = -14 + Math.sin(u * Math.PI) * 4.2; ctx.fillStyle = cols[i % 5]; ctx.beginPath(); ctx.moveTo(bx - 1.3, by); ctx.lineTo(bx + 1.3, by); ctx.lineTo(bx, by + 2.6); ctx.closePath(); ctx.fill(); }
+    }
     ctx.restore();
-    OG.drawClam(ctx, sx - 6, sy - 9.6, 0.9, undefined, true);
-    OG.drawClam(ctx, sx + 2, sy - 2.2, 0.55, undefined, true);
-    OG.drawClam(ctx, sx + 5, sy - 2.2, 0.5, undefined, true);
+    OG.drawClam(ctx, sx + lx + 7, sy - 9.6, 0.9, undefined, true);
+    OG.drawClam(ctx, sx + lx + 15, sy - 2.2, 0.55, undefined, true);
+    OG.drawClam(ctx, sx + lx + 18, sy - 2.2, 0.5, undefined, true);
   }
-  art.raft = function (ctx, cam, t) { for (const rx of OG.RAFTS) drawRaft(ctx, cam, t, rx); };
+  art.raft = function (ctx, cam, t) { OG.RAFTS.forEach((rx, i) => drawRaft(ctx, cam, t, rx, i)); };
 
   art.surface = function (ctx, cam, t) {
     const sy = SURF - cam.y;

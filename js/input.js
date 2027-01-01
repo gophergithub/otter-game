@@ -12,13 +12,13 @@
   const inp = (OG.input = {
     x: 0, y: 0, lookX: 0, lookY: 0, moveStrength: 0, source: 'none',
     boost: false, action: false,
-    actionPressed: false, boostPressed: false, clickPressed: false, throwPressed: false,
+    actionPressed: false, boostPressed: false, clickPressed: false, throwPressed: false, mutePressed: false,
     pausePressed: false, fsPressed: false, anyPressed: false, helpPressed: false, mouseMoved: false, mouse: null,
     device: 'kb', padConnected: false, padEvent: null,
   });
 
   const keys = {};
-  const pq = { throw: false, action: false, boost: false, click: false, pause: false, fs: false, any: false, help: false };
+  const pq = { mute: false, throw: false, action: false, boost: false, click: false, pause: false, fs: false, any: false, help: false };
   const mouse = { x: 0, y: 0, down: false };
   inp.mouse = mouse;
   let mouseMovedFlag = false;
@@ -34,6 +34,7 @@
       if (e.code === 'KeyQ' || e.code === 'KeyR') pq.throw = true;
       if (e.code === 'Escape' || e.code === 'KeyP') pq.pause = true;
       if (e.code === 'KeyF') pq.fs = true;
+      if (e.code === 'KeyM') pq.mute = true;
       if (e.code === 'KeyH' || e.code === 'F1') pq.help = true;
     }
     keys[e.code] = true;
@@ -159,9 +160,9 @@
 
   // ---------- per-frame ----------
   inp.update = function () {
-    inp.throwPressed = pq.throw; inp.actionPressed = pq.action; inp.boostPressed = pq.boost; inp.clickPressed = pq.click;
+    inp.mutePressed = pq.mute; inp.throwPressed = pq.throw; inp.actionPressed = pq.action; inp.boostPressed = pq.boost; inp.clickPressed = pq.click;
     inp.pausePressed = pq.pause; inp.fsPressed = pq.fs; inp.anyPressed = pq.any; inp.helpPressed = pq.help;
-    pq.throw = pq.action = pq.boost = pq.click = pq.pause = pq.fs = pq.any = pq.help = false;
+    pq.mute = pq.throw = pq.action = pq.boost = pq.click = pq.pause = pq.fs = pq.any = pq.help = false;
     inp.mouseMoved = mouseMovedFlag; mouseMovedFlag = false;
 
     let kx = 0, ky = 0;

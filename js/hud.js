@@ -113,7 +113,7 @@
   // small always-on controls reminder in the bottom-left corner (changes with the input device)
   hud.strip = function (ctx, G, t) {
     if (G.device === 'touch') return;
-    const rows = [['movec', 'Swim'], ['boost', 'Boost'], ['action', G.actLabel || 'Crack shell'], ['throw', 'Throw snack'], ['help', 'Controls']];
+    const rows = [['movec', 'Swim'], ['boost', 'Boost'], ['action', G.actLabel || 'Crack shell'], ['throw', G.throwLabel || 'Throw snack'], ['help', 'Controls']];
     const rh = 9.6, h = rows.length * rh + 3.4, w = 68, x0 = 5, y0 = VH - 5 - h;
     ctx.globalAlpha = 0.85; panel(ctx, x0, y0, w, h);
     rows.forEach((r, i) => {
@@ -128,11 +128,16 @@
   // "press A to crack" bubble above the otter
   hud.prompt = function (ctx, x, y, G, t, type) {
     const by = y - 20 + Math.sin(t * 3) * 1;
-    rr(ctx, x - 13, by - 6.5, 26, 13, 4); ctx.fillStyle = 'rgba(6,28,56,0.62)'; ctx.fill();
+    const shop = type === 'shop', hw = shop ? 26 : 13;
+    rr(ctx, x - hw, by - 6.5, hw * 2, 13, 4); ctx.fillStyle = 'rgba(6,28,56,0.62)'; ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 0.5; ctx.stroke();
-    OG.drawGlyph(ctx, x - 5.5, by, G.device, 'action', 1);
-    if (type === 'shop') OG.drawClam(ctx, x + 6.5, by + 3, 0.75, undefined, true);
-    else OG.drawItem(ctx, type, x + 6.5, by + 3.4, type === 'crab' || type === 'lobster' ? 0.55 : 0.62, t);
+    OG.drawGlyph(ctx, x - (shop ? 19 : 5.5), by, G.device, 'action', 1);
+    if (shop) {
+      OG.drawClam(ctx, x - 8, by + 3, 0.75, undefined, true);
+      OG.drawGlyph(ctx, x + 6.5, by, G.device, 'throw', 1);
+      text(ctx, 'Zz', x + 16, by + 0.4, 6.4, '#dff3ff', 'left');
+    }
+    if (!shop) OG.drawItem(ctx, type, x + 6.5, by + 3.4, type === 'crab' || type === 'lobster' ? 0.55 : 0.62, t);
   };
 
   // timing ring for cracking: shrinking ring should meet the fixed target ring
@@ -201,6 +206,7 @@
     } else text(ctx, 'Tap to keep swimming', VW / 2, 94, 7.5, '#dff3ff', 'center');
     const w2 = OG.glyphW(G.device, 'help', 1);
     if (w2) hint(ctx, G, 'help', 'Controls', VW / 2 - (w2 + 3 + tw(ctx, 'Controls', 6.4)) / 2, 112, 6.4);
+    if (G.device !== 'pad') text(ctx, 'Press M to turn the music on or off', VW / 2, 130, 5.6, '#cfeaff', 'center');
   };
 
   // ---------- controls page ----------
@@ -210,10 +216,10 @@
     text(ctx, 'Controls', VW / 2, 20, 10, '#fff4cf', 'center');
     const d = G.device;
     const rows = d === 'pad'
-      ? [['move', 'Swim'], ['look', 'Look around'], ['boost', 'Boost (RT, LT, B or bumpers)'], ['action', 'Crack a shell / open the shop'], ['throw', 'Throw a snack at a predator'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']]
+      ? [['move', 'Swim'], ['look', 'Look around'], ['boost', 'Boost (RT, LT, B or bumpers)'], ['action', 'Crack a shell / open the shop'], ['throw', 'Throw a snack (nap on a raft)'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']]
       : d === 'touch'
         ? [['move', 'Swim: drag on the left'], ['boost', 'Boost: yellow button'], ['action', 'Crack a shell: shell button']]
-        : [['move', 'Swim'], ['mouseswim', 'Hold to swim toward the mouse'], ['boost', 'Boost'], ['action', 'Crack a shell / open the shop'], ['mouseact', 'Same, with the mouse'], ['throw', 'Throw a snack at a predator'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']];
+        : [['move', 'Swim'], ['mouseswim', 'Hold to swim toward the mouse'], ['boost', 'Boost'], ['action', 'Crack a shell / open the shop'], ['mouseact', 'Same, with the mouse'], ['throw', 'Throw a snack (nap on a raft)'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']];
     const y0 = 33, rh = d === 'touch' ? 13 : 10.3;
     rows.forEach((r, i) => {
       const y = y0 + i * rh;
@@ -235,7 +241,7 @@
   };
 
   // ---------- raft shop ----------
-  const SHOP = { x: 58, y0: 35, rh: 17.4, w: 204, h: 15.6 };
+  const SHOP = { x: 58, y0: 43, rh: 14.4, w: 204, h: 12.8 };
   hud.shopRow = (i) => ({ x: SHOP.x, y: SHOP.y0 + i * SHOP.rh, w: SHOP.w, h: SHOP.h });
   function upIcon(ctx, id, x, y) {
     ctx.save(); ctx.translate(x, y);
@@ -250,6 +256,16 @@
       ctx.fillStyle = '#c28a4f'; ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 0.6;
       ctx.beginPath(); ctx.moveTo(-2.4, -3.8); ctx.quadraticCurveTo(-5.4, 0.5, -3.8, 3.8); ctx.lineTo(3.8, 3.8); ctx.quadraticCurveTo(5.4, 0.5, 2.4, -3.8); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#e2b677'; ctx.fillRect(-2.8, -4.4, 5.6, 1.6);
+    } else if (id === 'feed') {
+      OG.drawClam(ctx, -1.6, 1.4, 0.8, undefined, true); ctx.fillStyle = '#ff8fb0'; ctx.font = 'bold 6px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('\u2665', 3.4, -3.2);
+    } else if (id === 'bed') {
+      ctx.fillStyle = '#8fb8ff'; ctx.strokeStyle = '#3c5f9a'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.roundRect(-5, -1, 10, 5.4, 1.6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(-4.4, -3.6, 5, 3.4, 1.4); ctx.fill(); ctx.stroke();
+    } else if (id === 'care') {
+      ctx.fillStyle = '#ff7fa6'; ctx.strokeStyle = '#a8345a'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(0, 4.2); ctx.bezierCurveTo(-7, -1, -3.6, -5.6, 0, -2); ctx.bezierCurveTo(3.6, -5.6, 7, -1, 0, 4.2); ctx.fill(); ctx.stroke();
+    } else if (id === 'raft') {
+      for (let i = 0; i < 3; i++) { ctx.fillStyle = '#c99a62'; ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.roundRect(-5.4 + i * 3.7, 0, 3.8, 4.4, 1.2); ctx.fill(); ctx.stroke(); }
+      ctx.fillStyle = '#d96b4a'; ctx.beginPath(); ctx.moveTo(-3.4, -0.4); ctx.lineTo(0.8, -4.6); ctx.lineTo(5, -0.4); ctx.closePath(); ctx.fill();
     } else if (id === 'net') {
       ctx.strokeStyle = '#d9c79a'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-4.6, 4.4); ctx.lineTo(-1, -0.4); ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(1.6, -1.8, 3.6, 0, TAU); ctx.fill(); ctx.stroke();
@@ -263,38 +279,48 @@
   hud.shop = function (ctx, G, t) {
     ctx.fillStyle = 'rgba(3,18,40,0.5)'; ctx.fillRect(0, 0, VW, VH);
     panel(ctx, 50, 10, 220, 150);
-    text(ctx, 'Otter Raft Shop', VW / 2, 23, 9, '#fff4cf', 'center');
-    OG.drawClam(ctx, 236, 24, 0.85, undefined, true);
-    text(ctx, String(G.shells), 262, 23.4, 8.5, '#ffe28a', 'right');
-    OG.UPS.forEach((u, i) => {
-      const r = hud.shopRow(i), lvl = G.up[u.id], max = lvl >= u.max, cost = max ? 0 : u.cost[lvl - 1];
-      const sel = G.sel === i, can = !max && G.shells >= cost;
-      const flash = G.shopFlash > 0 && G.shopRow === i ? G.shopFlash : 0;
-      rr(ctx, r.x, r.y, r.w, r.h, 3.5);
+    const home = G.raftIdx === 0;
+    text(ctx, home ? 'Home Raft' : 'Otter Raft Shop', VW / 2, 22, 9, '#fff4cf', 'center');
+    OG.drawClam(ctx, 236, 23, 0.85, undefined, true);
+    text(ctx, String(G.shells), 262, 22.4, 8.5, '#ffe28a', 'right');
+    if (home) {   // page tabs: switch with left / right
+      [['Gear', 0], ['Home', 1]].forEach((tb, i) => {
+        const cx = VW / 2 - 24 + i * 48, on = G.page === tb[1];
+        rr(ctx, cx - 20, 29.5, 40, 9.4, 4.7); ctx.fillStyle = on ? 'rgba(255,240,170,0.3)' : 'rgba(255,255,255,0.07)'; ctx.fill();
+        if (on) { ctx.strokeStyle = 'rgba(255,240,170,0.85)'; ctx.lineWidth = 0.7; ctx.stroke(); }
+        text(ctx, tb[0], cx, 34.4, 5.8, on ? '#fff4cf' : '#a9c9e6', 'center');
+      });
+      text(ctx, '\u25C0', VW / 2 - 50, 34.4, 5.6, '#a9c9e6', 'center'); text(ctx, '\u25B6', VW / 2 + 50, 34.4, 5.6, '#a9c9e6', 'center');
+    }
+    G.rows.forEach((u, i) => {
+      const r = hud.shopRow(i), has = u.lvl !== undefined, max = has && u.lvl >= u.max;
+      const sel = G.sel === i, can = has ? !max && G.shells >= u.cost : true;
+      const flash = G.shopFlash > 0 && G.shopRow === i ? G.shopFlash : 0, cy = r.y + r.h / 2;
+      rr(ctx, r.x, r.y, r.w, r.h, 3.2);
       ctx.fillStyle = sel ? 'rgba(255,240,170,' + (0.2 + flash * 0.4) + ')' : 'rgba(255,255,255,0.06)'; ctx.fill();
       if (sel) { ctx.strokeStyle = 'rgba(255,240,170,0.85)'; ctx.lineWidth = 0.8; ctx.stroke(); }
-      upIcon(ctx, u.id, r.x + 11, r.y + r.h / 2);
-      text(ctx, u.name, r.x + 23, r.y + r.h / 2 + 0.3, 6.2, '#fff', 'left');
-      for (let k = 0; k < u.max; k++) {
-        const px = r.x + 92 + k * 6.6, py = r.y + r.h / 2;
-        ctx.beginPath(); ctx.arc(px, py, 2.2, 0, TAU);
-        ctx.fillStyle = k < lvl ? '#ffd84a' : 'rgba(255,255,255,0.15)'; ctx.fill();
+      upIcon(ctx, u.id, r.x + 10, cy);
+      text(ctx, u.name, r.x + 21, cy + 0.3, 5.9, '#fff', 'left');
+      if (has) for (let k = 0; k < u.max; k++) {
+        const px = r.x + 90 + k * 6.2;
+        ctx.beginPath(); ctx.arc(px, cy, 2.1, 0, TAU);
+        ctx.fillStyle = k < u.lvl ? '#ffd84a' : 'rgba(255,255,255,0.15)'; ctx.fill();
         ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 0.4; ctx.stroke();
       }
-      if (max) text(ctx, 'MAX', r.x + r.w - 8, r.y + r.h / 2 + 0.3, 6, '#9fe8a0', 'right');
+      if (!has) text(ctx, u.n ? u.n + ' at home' : 'none yet', r.x + 90, cy + 0.3, 5.4, '#cfeaff', 'left');
+      if (!has) text(ctx, 'uses a snack', r.x + r.w - 8, cy + 0.3, 5.4, '#ffe28a', 'right');
+      else if (max) text(ctx, 'MAX', r.x + r.w - 8, cy + 0.3, 5.8, '#9fe8a0', 'right');
       else {
-        const col = can ? '#ffe28a' : '#ff9d8a';
-        text(ctx, String(cost), r.x + r.w - 8, r.y + r.h / 2 + 0.3, 6.6, col, 'right');
-        OG.drawClam(ctx, r.x + r.w - 14 - tw(ctx, String(cost), 6.6), r.y + r.h / 2 + 2.6, 0.7, undefined, true);
+        text(ctx, String(u.cost), r.x + r.w - 8, cy + 0.3, 6.4, can ? '#ffe28a' : '#ff9d8a', 'right');
+        OG.drawClam(ctx, r.x + r.w - 14 - tw(ctx, String(u.cost), 6.4), cy + 2.4, 0.66, undefined, true);
       }
     });
-    const su = OG.UPS[G.sel], sl = G.up[su.id];
-    const msg = G.shopMsgT > 0 ? G.shopMsg : sl >= su.max ? 'All done!' : su.desc[sl - 1];
-    text(ctx, msg, VW / 2, 129, 5.8, G.shopMsgT > 0 ? '#ffb7a3' : '#dff3ff', 'center');
-    // footer
+    const su = G.rows[G.sel] || G.rows[0];
+    text(ctx, G.shopMsgT > 0 ? G.shopMsg : su ? su.desc : '', VW / 2, 127, 5.8, G.shopMsgT > 0 ? '#ffb7a3' : '#dff3ff', 'center');
     const items = [['movec', 'Choose'], ['action', 'Buy'], ['pause', 'Close']];
     let total = -6; items.forEach((it) => { total += OG.glyphW(G.device, it[0], 1) + 3 + tw(ctx, it[1], 5) + 6; });
     let x = VW / 2 - total / 2;
-    items.forEach((it) => { x += hint(ctx, G, it[0], it[1], x, 147, 5) + 6; });
+    items.forEach((it) => { x += hint(ctx, G, it[0], it[1], x, 141, 5) + 6; });
+    if (home) text(ctx, 'Left / right: Gear and Home pages', VW / 2, 151, 4.6, '#9fc3e3', 'center');
   };
 })();

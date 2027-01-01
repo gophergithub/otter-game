@@ -19,7 +19,8 @@ Progress will be saved on-device with localStorage .
 | Swim | Left stick or d-pad | WASD or arrow keys | Hold left button (swims toward the cursor) |
 | Boost | RT, LT, B or bumpers | Space or Shift | |
 | Crack a shell / confirm | A | E or Enter | Right click (left click also taps during the crack game) |
-| Throw a snack at a shark or angler | X | Q or R | |
+| Throw a snack at a shark or angler (or nap when at a raft) | X | Q or R | |
+| Music on / off | | M | |
 | Pause | Start | Esc or P | |
 | Controls page | Y | H or F1 | |
 | Fullscreen | Back | F | |
@@ -46,6 +47,16 @@ Clams are cheap snacks. Urchins, crabs, pearl oysters and lobsters take more hit
 
 ## Air bubbles
 Big glowing bubbles float in the water. Swim into one when your breath is low to breathe in (they come back after a while). There are columns of them in every trench and one in the middle of each cave.
+
+## The Home Raft
+The raft on the far left is home. Baby otters only move in there (+5 shells each), so you gather them from across the sea and bring them back; the other rafts are shops and rest stops.
+
+- **Nap** (Q / X at any raft): roll onto your back and rest. Refills your breath and part of your belly. The **Cozy Bed** upgrade makes naps quicker and more filling.
+- **Home menu** (action button at the Home Raft, then left/right for the Home page): **Feed the pups** uses your cheapest snack and makes every pup at home happy. Happy pups dig up shells, which pile up on the raft and are collected when you arrive. Pups get hungry again after a few minutes.
+- **Pup Toys** makes happy pups dig faster. **Big Raft** adds deck, a hut, then lanterns and bunting, and a bigger shell pile.
+
+## Sound and music
+Each biome has its own soft, happy tune (different key, speed and instrument) and they crossfade as you swim. The music gets more muffled the deeper you dive. There are faint swimming sounds, water ambience, baby otter squeaks, and whale song far away in the deep. Press M to turn the music off.
 
 ## Baby otters, sharks and anglerfish
 Seven baby otters are hiding around the sea (look for the ? bubbles): one at the far end of each cave and two at the bottom of trenches. Swim into one and it follows you; bring it back to any raft for 5 shells. Progress saves.
