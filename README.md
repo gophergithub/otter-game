@@ -56,7 +56,7 @@ The raft on the far left is home. Baby otters only move in there (+5 shells each
 - **Pup Toys** makes happy pups dig faster. **Big Raft** adds deck, a hut, then lanterns and bunting, and a bigger shell pile.
 
 ## Sound and music
-Each biome has its own soft, happy tune (different key, speed and instrument) and they crossfade as you swim. The music gets more muffled the deeper you dive. There are faint swimming sounds, water ambience, baby otter squeaks, and whale song far away in the deep. Press M to turn the music off.
+Each biome has its own soft, happy tune (different key, speed and instrument) and they crossfade as you swim. The music gets more muffled the deeper you dive. There are faint swimming sounds, baby otter squeaks, and whale song far away in the deep. Press M to turn the music off.
 
 ## Baby otters, sharks and anglerfish
 Seven baby otters are hiding around the sea (look for the ? bubbles): one at the far end of each cave and two at the bottom of trenches. Swim into one and it follows you; bring it back to any raft for 5 shells. Progress saves.

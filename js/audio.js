@@ -53,11 +53,8 @@
       return { m, g, motif, next: 0, step: 0, bar: 0, w: 0, r };
     });
     mus = { bus, lp, gens, wetG: wet };
-    // ambience: a low underwater hum and soft surface waves
-    const mk = (type, freq, q) => { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q || 0.7; const g = ctx.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(master); s.start(0, Math.random()); return { f, g }; };
-    const under = mk('lowpass', 260, 0.6), surf = mk('bandpass', 1300, 0.5);
-    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.18; lg.gain.value = 0.35; lfo.connect(lg); lg.connect(surf.g.gain); lfo.start();
-    amb = { under, surf, whaleT: 25, pupT: 6, swimT: 0 };
+    // no constant background noise beds; only occasional one-shot sounds use amb timers
+    amb = { whaleT: 25, pupT: 6, swimT: 0 };
   }
   function note(dest, f, t0, dur, timbre, vol, att) {
     const o = ctx.createOscillator(), g = ctx.createGain();
@@ -153,8 +150,6 @@
       });
       const dep = clamp((y - 60) / 640, 0, 1), under = sm((y - 60) / 14);
       mus.lp.frequency.setTargetAtTime(7200 - 5600 * dep, now, 0.3);
-      amb.under.g.gain.setTargetAtTime(under * (0.05 + 0.1 * dep), now, 0.4);
-      amb.surf.g.gain.setTargetAtTime((1 - under) * 0.05, now, 0.4);
       // faint swimming
       if (playing && speed > 8) {
         amb.swimT -= dt;
