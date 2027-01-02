@@ -134,6 +134,13 @@
     bubble() { tone(450 + Math.random() * 350, 0.08, 'sine', 0.05, 900); },
     warn() { tone(320, 0.11, 'square', 0.06, 260); },
     sparkle() { tone(1400, 0.1, 'sine', 0.06, 2000); },
+    clink() { tone(1800, 0.07, 'square', 0.07, 1200); tone(2600, 0.1, 'triangle', 0.06, null, 0.02); noise(0.04, 0.3, 4000); },
+    rumble() { tone(55, 0.6, 'sawtooth', 0.09, 38); noise(0.5, 0.14, 220); },
+    boom() { noise(0.55, 0.5, 420); tone(70, 0.5, 'sine', 0.2, 34); },
+    zap() { tone(900, 0.16, 'sawtooth', 0.06, 200); noise(0.1, 0.3, 3000); },
+    thunder() { noise(1.3, 0.45, 300); tone(48, 1.1, 'sine', 0.14, 30); },
+    hurt() { tone(300, 0.22, 'sawtooth', 0.09, 120); noise(0.12, 0.25, 900); },
+    whoosh() { noise(0.35, 0.3, 1800); tone(400, 0.3, 'sine', 0.05, 900); },
 
     // called every frame: music crossfade, depth muffling, ambience, swim sounds
     update(x, y, dt, playing, speed, boost) {

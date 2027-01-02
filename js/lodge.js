@@ -5,13 +5,13 @@
   const OG = (window.OG = window.OG || {});
   const TAU = Math.PI * 2;
   const L = (OG.lodge = {});
-  const { SURF, VW } = OG.C;
+  const { SURF, VW, VH } = OG.C;
   const B = OG.BIOMES;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rngS = (s) => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
   const E = (ctx, x, y, rx, ry) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); };
 
-  const LX = 265, BASE = OG.floorY(LX), CAP = 12, RESET = 20 * 60 * 1000;
+  const LX = 265, BASE = OG.floorY(LX), CAP = 15, RESET = 20 * 60 * 1000, VRESET = 40 * 60 * 1000;
   L.LX = LX; L.BASE = BASE;
 
   // one building material per biome, in biome order
@@ -28,23 +28,23 @@
   // what each piece costs to go from its current level to the next (index 0 = level 1 -> 2), and the den level it needs
   const PIECES = [
     { id: 'den', name: 'Home Den', max: 4, steps: [
-      { m: { wood: 5, kelp: 3 }, s: 12, need: 1, d: 'Wooden walls make the den snug' },
-      { m: { wood: 4, plank: 4, coral: 2 }, s: 30, need: 1, d: 'A roof and a glowing lantern spot' },
-      { m: { stone: 6, ice: 4, pearl: 3 }, s: 60, need: 1, d: 'The Grand Lodge!' }] },
+      { m: { wood: 8, kelp: 5 }, s: 20, need: 1, d: 'Wooden walls make the den snug' },
+      { m: { wood: 6, plank: 6, coral: 4 }, s: 50, need: 1, d: 'A roof and a glowing lantern spot' },
+      { m: { stone: 9, ice: 6, pearl: 5 }, s: 110, need: 1, d: 'The Grand Lodge!' }] },
     { id: 'beds', name: 'Pup Beds', max: 4, steps: [
-      { m: { kelp: 4, coral: 3 }, s: 10, need: 2, d: '2 cosy beds. Pups dig a bit faster' },
-      { m: { kelp: 4, coral: 4, plank: 2 }, s: 22, need: 3, d: '4 bunk beds. Pups dig faster still' },
-      { m: { wood: 4, coral: 6, pearl: 2 }, s: 40, need: 4, d: '6 beds for the whole family' }] },
+      { m: { kelp: 6, coral: 4 }, s: 16, need: 2, d: '2 cosy beds. Pups dig a bit faster' },
+      { m: { kelp: 6, coral: 6, plank: 4 }, s: 40, need: 3, d: '4 bunk beds. Pups dig faster still' },
+      { m: { wood: 6, coral: 8, pearl: 4 }, s: 80, need: 4, d: '6 beds for the whole family' }] },
     { id: 'pantry', name: 'Pantry', max: 4, steps: [
-      { m: { wood: 3, kelp: 2 }, s: 10, need: 2, d: 'Store 3 snacks for later' },
-      { m: { plank: 4, kelp: 3 }, s: 24, need: 3, d: 'Store 6 snacks' },
-      { m: { stone: 4, plank: 4 }, s: 44, need: 4, d: 'Store 9 snacks' }] },
+      { m: { wood: 5, kelp: 4 }, s: 16, need: 2, d: 'Store 3 snacks for later' },
+      { m: { plank: 6, kelp: 4 }, s: 40, need: 3, d: 'Store 6 snacks' },
+      { m: { stone: 6, plank: 6 }, s: 80, need: 4, d: 'Store 9 snacks' }] },
     { id: 'table', name: 'Map Table', max: 3, steps: [
-      { m: { plank: 3, coral: 2, pearl: 1 }, s: 20, need: 2, d: 'Minimap shows treasure and lost pups' },
-      { m: { stone: 4, pearl: 3, ice: 2 }, s: 50, need: 3, d: 'Also shows new pals and ring rallies' }] },
+      { m: { plank: 5, coral: 4, pearl: 2 }, s: 36, need: 2, d: 'Minimap shows treasure and lost pups' },
+      { m: { stone: 6, pearl: 5, ice: 4 }, s: 90, need: 3, d: 'Also shows new pals and ring rallies' }] },
     { id: 'lamp', name: 'Warm Lantern', max: 3, steps: [
-      { m: { pearl: 2, kelp: 2 }, s: 16, need: 2, d: 'A nap here makes you faster for a while' },
-      { m: { pearl: 4, ice: 3 }, s: 40, need: 3, d: 'Faster and not so hungry after a nap' }] },
+      { m: { pearl: 3, kelp: 3 }, s: 28, need: 2, d: 'A nap here makes you faster for a while' },
+      { m: { pearl: 6, ice: 5 }, s: 70, need: 3, d: 'Faster and not so hungry after a nap' }] },
   ];
   L.PIECES = PIECES;
   const PCAP = [0, 3, 6, 9];
@@ -54,26 +54,76 @@
   L.speedMul = () => (L.buff.t > 0 ? L.buff.spd : 1);
   L.bellyMul = () => (L.buff.t > 0 ? L.buff.belly : 1);
 
-  // ---------- material nodes ----------
+  // ---------- material nodes: common ones are picked up, rare veins (reef and deeper) have to be chiselled out ----------
   const nodes = [];
+  const VCOL = { coral: '#ff6f9a', plank: '#b9874e', pearl: '#bfe9ff', stone: '#d9cfa0', ice: '#a8e6ff' };
+  const VHITS = [0, 0, 3, 3, 4, 4, 5], VZONE = [0, 0, 0.3, 0.26, 0.22, 0.2, 0.17], VYIELD = [0, 0, 2, 3, 3, 4, 4];
   {
     const r = rngS(601), fy = OG.floorY;
     const flat = (x) => Math.abs(fy(x + 7) - fy(x - 7)) < 8;
-    B.forEach((bm, i) => {
-      for (let k = 0, tries = 0; k < 7 && tries < 300; tries++) {
+    const COMMON = [7, 7, 5, 4, 0, 0, 0], VEINS = [0, 0, 3, 3, 4, 4, 4];
+    const spot = (i, k) => {
+      const bm = B[i];
+      for (let tries = 0; tries < 300; tries++) {
         const x = (i ? bm.x0 + 80 : 420) + r() * (bm.x1 - bm.x0 - (i ? 160 : 500));
         if (OG.nearCave(x) || OG.nearTrench(x, 25) || !flat(x) || nodes.some((q) => Math.abs(q.x - x) < 110)) continue;
-        const surf = i === 0 && k % 2 === 0;
-        nodes.push({ id: nodes.length, x, y: surf ? SURF + 2 : fy(x) - 6, mat: MATS[i].id, n: 1, surf, taken: false, at: 0, ph: r() * TAU }); k++;
+        return x;
       }
+      return null;
+    };
+    const vein = (i, x, extra) => nodes.push({ id: nodes.length, x, y: fy(x) - 8, mat: MATS[i].id, bi: i, vein: true, n: VYIELD[i] + (extra || 0), taken: false, at: 0, ph: r() * TAU, crack: 0 });
+    const plain = (i, x, n, surf) => nodes.push({ id: nodes.length, x, y: surf ? SURF + 2 : fy(x) - 6, mat: MATS[i].id, bi: i, n, surf, taken: false, at: 0, ph: r() * TAU });
+    B.forEach((bm, i) => {
+      for (let k = 0; k < COMMON[i]; k++) { const x = spot(i, k); if (x !== null) plain(i, x, 1, i === 0 && k % 2 === 0); }
+      for (let k = 0; k < VEINS[i]; k++) { const x = spot(i, k); if (x !== null) vein(i, x); }
     });
     OG.caves.forEach((c) => {
       const bi = B.indexOf(OG.biomeAt(c.x0 + 5));
-      for (let k = 0; k < 2; k++) { const x = c.x0 + 90 + k * ((c.x1 - c.x0 - 180)); nodes.push({ id: nodes.length, x, y: fy(x) - 6, mat: MATS[bi].id, n: 2, taken: false, at: 0, ph: r() * TAU }); }
+      for (let k = 0; k < 2; k++) { const x = c.x0 + 90 + k * (c.x1 - c.x0 - 180); if (bi >= 2) vein(bi, x, 1); else plain(bi, x, 2); }
     });
-    OG.TRENCHES.forEach((tr, i) => { const x = tr.c + (i % 2 ? -18 : 18); nodes.push({ id: nodes.length, x, y: fy(x) - 6, mat: MATS[i].id, n: 3, taken: false, at: 0, ph: r() * TAU }); });
+    OG.TRENCHES.forEach((tr, i) => { const x = tr.c + (i % 2 ? -18 : 18); if (i >= 2) vein(i, x, 2); else plain(i, x, 3); });
+    (OG.danger ? OG.danger.volcanoes : []).forEach((v) => { for (const sgn of [-1, 1]) vein(v.bi, v.x + sgn * 52, 1); });   // the best veins sit next to volcanoes
   }
   L.nodes = nodes;
+  L.add = (i, n) => { const id = MATS[i].id; L.mats[id] = Math.min(CAP, L.mats[id] + n); };
+  L.has = (m) => { for (const k in m) if (L.mats[k] < m[k]) return false; return true; };
+  L.pay = (m) => { for (const k in m) L.mats[k] -= m[k]; };
+  L.matRows = (m) => Object.keys(m || {}).map((id) => ({ id, n: m[id], have: L.mats[id] }));
+
+  // ---------- chiselling a vein: stop the swinging marker in the green ----------
+  L.ch = null;
+  L.chiseling = () => !!L.ch;
+  L.startChisel = function (n, api, G) {
+    const bi = n.bi, zw = VZONE[bi];
+    L.ch = { n, hits: 0, need: VHITS[bi], pos: 0, dir: 1, spd: 0.8 + 0.08 * bi, zw, zone: 0.2 + Math.random() * (0.8 - zw - 0.2), t: 0, miss: 0, age: 0 };
+    api.sfx('ui');
+  };
+  L.chiselTick = function (dt, inp, api, G, o, playing) {
+    const c = L.ch; if (!c) return false;
+    c.age += dt; c.t += dt;
+    const cancel = (msg) => { if (msg) api.toast(msg); L.ch = null; };
+    if (!playing) return true;
+    if (G.breath < 0.12) { cancel('Need air! Come back later'); return false; }
+    if (OG.danger && OG.danger.flash > 0.5) { cancel('Ouch! The chisel slipped'); return false; }
+    if (c.age > 0.5 && (inp.throwPressed || inp.moveStrength > 0.75)) { cancel(); return false; }
+    if (c.age > 22) { cancel('The vein cooled. Try again'); return false; }
+    o.face = c.n.x >= o.x ? 1 : -1; o.vx *= 0.8; o.vy *= 0.8;
+    c.pos += c.dir * c.spd * dt; if (c.pos > 1) { c.pos = 1; c.dir = -1; } else if (c.pos < 0) { c.pos = 0; c.dir = 1; }
+    if (inp.actionPressed && c.age > 0.25) {
+      if (c.pos >= c.zone && c.pos <= c.zone + c.zw) {
+        c.hits++; c.n.crack = c.hits / c.need; c.spd += 0.09; c.zone = 0.05 + Math.random() * (0.9 - c.zw);
+        api.sfx('clink'); api.spark(c.n.x, c.n.y - 4, 8, VCOL[c.n.mat] || '#fff', 34); api.floater(c.hits + '/' + c.need, c.n.x, c.n.y - 22, '#fff4c0', 6);
+        if (c.hits >= c.need) {
+          const add = Math.min(c.n.n + (c.miss === 0 ? 1 : 0), CAP - L.mats[c.n.mat]);
+          if (add > 0) { L.mats[c.n.mat] += add; api.floater('+' + add + ' ' + MATS.find((m) => m.id === c.n.mat).name, c.n.x, c.n.y - 16, '#fff4c0', 6.4); }
+          else api.toast('That bag is full!');
+          c.n.taken = true; c.n.at = Date.now(); c.n.crack = 0; api.sfx('perfect'); api.spark(c.n.x, c.n.y - 6, 26, '#ffffff', 50);
+          api.toast(c.miss === 0 ? 'Perfect chiselling! Bonus material' : 'Rare find!'); api.save(); L.ch = null;
+        }
+      } else { c.miss++; api.sfx('miss'); if (c.hits > 0) { c.hits--; c.n.crack = c.hits / c.need; } }
+    }
+    return true;
+  };
 
   // ---------- persistence ----------
   L.dump = () => ({ mats: L.mats, lv: L.lv, pantry: L.pantry, nodes: nodes.filter((q) => q.taken).map((q) => [q.id, q.at || Date.now()]) });
@@ -112,6 +162,9 @@
   L.inside = (o) => Math.abs(o.x - homeX()) < 38 && o.y > BASE - 46 && o.y < BASE + 2;
   const PANTRY_X = LX + 30;
   L.nearest = function (o, G) {
+    let bv = null, bd = 16;
+    for (const q of nodes) { if (!q.vein || q.taken) continue; const d = Math.hypot(q.x - o.x, q.y - o.y); if (d < bd) { bd = d; bv = q; } }
+    if (bv) return { kind: 'lodge', what: 'chisel', node: bv, x: bv.x, y: bv.y - 20 };
     if (!L.inside(o)) return null;
     if (L.lv.pantry >= 2 && Math.abs(o.x - PANTRY_X) < 15) {
       if (G.pouch.length && L.pantry.length < L.pantryCap()) return { kind: 'lodge', what: 'stock', x: PANTRY_X, y: BASE - 34 };
@@ -126,7 +179,8 @@
     } else if (n.what === 'take') {
       let c = 0; while (L.pantry.length && G.pouch.length < G.cap) { G.pouch.push(L.pantry.shift()); c++; }
       if (c) { api.toast('Took ' + c + (c > 1 ? ' snacks' : ' snack')); api.sfx('collect'); api.save(); } else api.toast('Your pouch is full!');
-    } else api.openBuild();
+    } else if (n.what === 'chisel') L.startChisel(n.node, api, G);
+    else api.openBuild();
   };
   L.onNap = function (api) {
     const lamp = L.lv.lamp;
@@ -139,8 +193,8 @@
     if (L.buff.t > 0) L.buff.t -= dt;
     const now = Date.now();
     for (const q of nodes) {
-      if (q.taken) { if (q.at && now - q.at > RESET) { q.taken = false; q.at = 0; } continue; }
-      if (!playing) continue;
+      if (q.taken) { if (q.at && now - q.at > (q.vein ? VRESET : RESET)) { q.taken = false; q.at = 0; } continue; }
+      if (!playing || q.vein) continue;
       if (Math.abs(o.x - q.x) < 10 && Math.abs(o.y - q.y) < 13) {
         if (L.mats[q.mat] >= CAP) { if (G.t - (L.fullT || -9) > 2.5) { L.fullT = G.t; api.toast('Your ' + MATS.find((m) => m.id === q.mat).name + ' bag is full!'); } continue; }
         const add = Math.min(q.n, CAP - L.mats[q.mat]); L.mats[q.mat] += add; q.taken = true; q.at = now;
@@ -291,6 +345,18 @@
     }
     for (const q of nodes) {   // material nodes
       if (q.taken) continue;
+      if (q.vein) {
+        const vx = q.x - cam.x; if (vx < -20 || vx > VW + 20) continue;
+        const vy = q.y - cam.y + 6, col = VCOL[q.mat] || '#fff', sc = 1.15 + q.bi * 0.08;
+        ctx.save(); ctx.translate(vx, vy); ctx.scale(sc, sc);
+        ctx.fillStyle = '#3a3f4e'; ctx.strokeStyle = '#1a1e2a'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-11, 2); ctx.quadraticCurveTo(-7, -7, 0, -7); ctx.quadraticCurveTo(8, -7, 11, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; const ga = 0.3 + 0.16 * Math.sin(t * 2.4 + q.ph), gg = ctx.createRadialGradient(0, -8, 0, 0, -8, 20); gg.addColorStop(0, col); gg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = ga; ctx.fillStyle = gg; ctx.fillRect(-20, -28, 40, 40); ctx.restore();
+        ctx.fillStyle = col; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 0.5;
+        for (const c of [[-6, 3, 6, 13], [0, 0, 7, 19], [6, 3, 5, 11], [-2.4, 1, 4, 9]]) { ctx.beginPath(); ctx.moveTo(c[0] - c[2] / 2, c[1]); ctx.lineTo(c[0] - c[2] * 0.15, c[1] - c[3]); ctx.lineTo(c[0] + c[2] * 0.2, c[1] - c[3] * 0.92); ctx.lineTo(c[0] + c[2] / 2, c[1]); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+        if (q.crack > 0) { ctx.strokeStyle = 'rgba(20,10,30,0.8)'; ctx.lineWidth = 0.7; ctx.beginPath(); for (let k = 0; k < Math.ceil(q.crack * 4); k++) { ctx.moveTo(-4 + k * 3, -16 + k); ctx.lineTo(-2 + k * 3, -10); ctx.lineTo(-5 + k * 3, -5); } ctx.stroke(); }
+        ctx.restore();
+        continue;
+      }
       const nx = q.x - cam.x; if (nx < -12 || nx > VW + 12) continue;
       const bob = q.surf ? Math.sin(t * 1.4 + q.ph) * 0.8 : Math.sin(t * 2 + q.ph) * 0.9, ny = q.y - cam.y + bob;
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; const a = 0.3 + 0.18 * Math.sin(t * 3 + q.ph);
@@ -303,7 +369,7 @@
     const sx = n.x - cam.x, sy = n.y - cam.y + Math.sin(t * 3) - 4, h = OG.hud._h;
     h.rr(ctx, sx - 12, sy - 6.5, 24, 13, 4); ctx.fillStyle = 'rgba(6,28,56,0.62)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 0.5; ctx.stroke();
     OG.drawGlyph(ctx, sx - 5.5, sy, G.device, 'action', 1);
-    if (n.what === 'build') {   // hammer
+    if (n.what === 'build' || n.what === 'chisel') {   // hammer
       ctx.strokeStyle = '#d9b784'; ctx.lineWidth = 1; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sx + 4.6, sy + 3); ctx.lineTo(sx + 8, sy - 1); ctx.stroke();
       ctx.fillStyle = '#b9c4cf'; ctx.fillRect(sx + 5.4, sy - 4.2, 5, 2.6);
     } else {
@@ -335,12 +401,23 @@
       const w = 13.2, x0 = VW - 8 - have.length * w;
       have.forEach((m, i) => { const x = x0 + i * w; matIcon(ctx, m.id, x + 3.6, 53, 0.78); h.text(ctx, String(L.mats[m.id]), x + 7.4, 54, 5.4, '#fff4d0', 'left'); });
     }
+    L.chiselHud(ctx, G, t);
     if (L.buff.t > 0) {
       const mm = Math.floor(L.buff.t / 60), ss = Math.floor(L.buff.t % 60);
-      h.rr(ctx, 8, 45, 38, 8.4, 4.2); ctx.fillStyle = 'rgba(6,28,56,0.55)'; ctx.fill();
-      ctx.fillStyle = '#ffe9a0'; ctx.font = 'bold 5px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('\u263E', 11.5, 49.4);
-      h.text(ctx, 'Rested ' + mm + ':' + (ss < 10 ? '0' : '') + ss, 17, 49.6, 4.8, '#fff4cf', 'left');
+      h.rr(ctx, 8, 64, 38, 8.4, 4.2); ctx.fillStyle = 'rgba(6,28,56,0.55)'; ctx.fill();
+      ctx.fillStyle = '#ffe9a0'; ctx.font = 'bold 5px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('\u263E', 11.5, 68.4);
+      h.text(ctx, 'Rested ' + mm + ':' + (ss < 10 ? '0' : '') + ss, 17, 68.6, 4.8, '#fff4cf', 'left');
     }
+  };
+  L.chiselHud = function (ctx, G, t) {
+    const c = L.ch; if (!c) return;
+    const h = OG.hud._h, w = 120, x = VW / 2 - w / 2, y = VH - 40;
+    h.rr(ctx, x - 6, y - 15, w + 12, 32, 5); ctx.fillStyle = 'rgba(6,28,56,0.72)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 0.5; ctx.stroke();
+    h.text(ctx, 'Chisel: press A in the green!', VW / 2, y - 8, 5.6, '#fff4cf', 'center');
+    h.rr(ctx, x, y, w, 7, 3.5); ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill();
+    h.rr(ctx, x + w * c.zone, y, w * c.zw, 7, 3.5); ctx.fillStyle = 'rgba(120,235,140,0.85)'; ctx.fill();
+    const mx = x + w * c.pos; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#223'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.roundRect(mx - 1.4, y - 2, 2.8, 11, 1.2); ctx.fill(); ctx.stroke();
+    for (let k = 0; k < c.need; k++) { ctx.beginPath(); ctx.arc(VW / 2 - (c.need - 1) * 3.6 + k * 7.2, y + 14, 2.1, 0, TAU); ctx.fillStyle = k < c.hits ? '#ffd84a' : 'rgba(255,255,255,0.18)'; ctx.fill(); }
   };
   // little dots on the minimap, unlocked by the Map Table
   L.map = function (ctx, X, y0, h, G) {

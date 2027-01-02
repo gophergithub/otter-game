@@ -77,6 +77,14 @@ A home on the seabed just right of the Home Raft (inside an air bubble, so your 
 - **Map Table**: shows treasure and lost pups on the minimap, later pals and ring rallies.
 - **Warm Lantern**: a nap in the lodge (X) makes you faster and less hungry for 4 minutes.
 
+## Rare materials, dangers and sky (v0.11)
+- **Rarity:** Driftwood and kelp rope are picked up by touch. From the Coral Reef down, materials are **rare veins** you chisel out: press A next to a sparkling vein, then press A again whenever the swinging marker is in the green (no misses = a bonus piece). Deeper veins need more hits, a narrower green zone and more air. They come back after about 40 minutes, and the best ones sit next to volcanoes. Lodge pieces and every otter upgrade past the first levels now cost materials as well as shells.
+- **Hurt meter:** volcanoes erupt on a timer (look for the red "!" warning), jelly blooms sting in the deep, and sharks, eels and puffers bite. Getting hurt never ends the game: you swim slower and get hungrier until you nap at the raft or the lodge.
+- **Deep water:** pressure makes your breath run down faster the deeper the zone, and Frosty Bay is cold (Thick Fur helps).
+- **Weather:** every zone has its own weather that changes every few minutes: rain (the pups dig faster), storms (surface current and lightning), fog, snow and blizzards.
+- **Leap:** boost straight up through the surface to jump out like a dolphin and see the sun and clouds.
+- **Shore islets:** one in each zone. Swim onto it and walk around to find shells and washed-up materials (they come back after 30 minutes). You can crack shells there too.
+
 ## Sound and music
 Each biome has its own soft, happy tune (different key, speed and instrument) and they crossfade as you swim. The music gets more muffled the deeper you dive. There are faint swimming sounds, baby otter squeaks, and whale song far away in the deep. Press M to turn the music off.
 

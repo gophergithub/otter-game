@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.10.0';
+  OG.VERSION = '0.11.0';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -85,9 +85,10 @@
     if (sv && sv.up) for (const k in G.up) if (typeof sv.up[k] === 'number') G.up[k] = clamp(Math.round(sv.up[k]), 1, k === 'breath' ? 5 : 4);
     try { if (!old && sv && sv.ex) OG.extras.load(sv.ex); } catch (_) {}
     try { if (!old && sv && sv.lodge) OG.lodge.load(sv.lodge); } catch (_) {}
+    try { if (!old && sv && sv.shore) OG.shore.load(sv.shore); } catch (_) {}
   } catch (_) {}
   applyUps();
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up, home: G.home, pile: G.pile, pups: G.pups.map((p) => (p.st === 2 ? 2 : 0)), chests: OG.chests.filter((c) => c.open).map((c) => c.id), chestT: OG.chests.reduce((m, c) => { if (c.open) m[c.id] = c.at || Date.now(); return m; }, {}), rafts: G.visited.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), ex: OG.extras.dump(), lodge: OG.lodge.dump() })); } catch (_) {} }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up, home: G.home, pile: G.pile, pups: G.pups.map((p) => (p.st === 2 ? 2 : 0)), chests: OG.chests.filter((c) => c.open).map((c) => c.id), chestT: OG.chests.reduce((m, c) => { if (c.open) m[c.id] = c.at || Date.now(); return m; }, {}), rafts: G.visited.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), ex: OG.extras.dump(), lodge: OG.lodge.dump(), shore: OG.shore.dump() })); } catch (_) {} }
   const toast = (s) => { G.toast = s; G.toastT = 2.6; };
 
   const MAXV = 62, BOOST = 1.7, BREATH_SECS = 32;
@@ -285,7 +286,7 @@
   }
   function bonk(dx, maxLose, s) {
     const o = otter, inp = OG.input;
-    G.immune = 3;
+    G.immune = 3; OG.danger.hit(maxLose > 1 ? 0.3 : 0.2, 'bite', xapi, null);
     if (s) { s.state = 'patrol'; s.cool = 7; pickTarget(s, true); }
     G.pouch.length -= Math.min(maxLose, G.pouch.length);
     o.vx = Math.sign(dx || 1) * 110; o.vy = -30;
@@ -413,7 +414,7 @@
     let happy = 0;
     for (const p of homePups) { p.joy = Math.max(0, p.joy - dt / 300); if (p.joy > 0.25) happy++; }
     if (homePups.length) {
-      if (G.pile < PILE_CAP[G.home.raft - 1]) G.pileT += (dt * happy) / (DIG_SECS[G.home.care - 1] * 3 * OG.lodge.digMul()); else G.pileT = 0;
+      if (G.pile < PILE_CAP[G.home.raft - 1]) G.pileT += (dt * happy * OG.weather.pileMul()) / (DIG_SECS[G.home.care - 1] * 3 * OG.lodge.digMul()); else G.pileT = 0;
       if (G.pileT >= 1) {
         G.pileT = 0; G.pile++; save();
         const hx = OG.RAFTS[0];
@@ -485,20 +486,28 @@
   function camTarget(inp) {
     return {
       x: clamp(otter.x - VW / 2 + otter.face * 22 + (inp ? inp.lookX * 46 : 0), 0, MAXCX),
-      y: clamp(otter.y - VH / 2 + 8 + (inp ? inp.lookY * 32 : 0), 0, MAXCY),
+      y: clamp(otter.y - VH / 2 + 8 + (inp ? inp.lookY * 32 : 0), G.air ? -70 : 0, MAXCY),
     };
   }
   { const c = camTarget(null); cam.x = c.x; cam.y = c.y; }
 
   // ---------- raft menu: a Gear page at every raft, plus a Home page at the Home Raft ----------
   const homePupsList = () => G.pups.filter((p) => p.st === 2);
+  // rare materials needed for each upgrade step (index = current level - 1)
+  const UPMATS = {
+    breath: [null, { coral: 3 }, { plank: 4, pearl: 2 }, { pearl: 5, stone: 3 }], speed: [null, { kelp: 4, coral: 3 }, { plank: 5, ice: 3 }],
+    lungs: [{ kelp: 3 }, { coral: 4, plank: 3 }, { pearl: 4, ice: 4 }], fur: [{ kelp: 3 }, { ice: 3 }, { ice: 6, stone: 3 }],
+    pouch: [{ wood: 3 }, { kelp: 4 }, { coral: 4, plank: 2 }], crack: [{ wood: 3 }, { coral: 3 }, { stone: 4 }], net: [{ coral: 2 }, { plank: 3 }, { stone: 3, pearl: 2 }],
+    nose: [{ pearl: 2 }, { pearl: 3, coral: 2 }, { pearl: 5, ice: 3 }], toss: [{ wood: 2, kelp: 2 }, { plank: 3 }, { ice: 4 }],
+  };
   const TABS = { swim: 'Swim', food: 'Food', home: 'Home', go: 'Travel', build: 'Lodge' };
   OG.TABS = TABS;
   function buildRows() {
     const rs = [], lockOf = (u) => (u.req && G.up[u.req.id] < u.req.lvl ? u.req : null);
     const row = (id, name, lvl, max, costArr, descArr, u) => {
       const lk = u ? lockOf(u) : null;
-      return { id, name, lvl, max, cost: lvl >= max ? 0 : costArr[lvl - 1], desc: lk ? 'Needs ' + lk.name + ' level ' + lk.lvl : lvl >= max ? 'All done!' : descArr[lvl - 1], locked: !!lk };
+      const um = u && UPMATS[id] && lvl < max ? UPMATS[id][lvl - 1] : null;
+      return { id, name, lvl, max, mats: um ? OG.lodge.matRows(um) : [], um, cost: lvl >= max ? 0 : costArr[lvl - 1], desc: lk ? 'Needs ' + lk.name + ' level ' + lk.lvl : lvl >= max ? 'All done!' : descArr[lvl - 1], locked: !!lk };
     };
     G.pages = G.lodgeMenu ? ['build'] : G.raftIdx === 0 ? ['swim', 'food', 'home', 'build', 'go'] : ['swim', 'food', 'go'];
     if (G.page >= G.pages.length || G.page < 0) G.page = 0;
@@ -534,9 +543,11 @@
     const isHome = HOME.some((h) => h.id === r.id), lvl = r.lvl;
     if (lvl >= r.max) { OG.audio.miss(); return false; }
     if (G.shells < r.cost) { G.shopMsg = 'Find more shells!'; G.shopMsgT = 1.6; OG.audio.miss(); return false; }
+    if (r.um && !OG.lodge.has(r.um)) { G.shopMsg = 'Need more building materials!'; G.shopMsgT = 1.8; OG.audio.miss(); return false; }
+    if (r.um) OG.lodge.pay(r.um);
     G.shells -= r.cost;
     if (isHome) G.home[r.id] = lvl + 1; else { G.up[r.id] = lvl + 1; applyUps(); }
-    save(); G.shopFlash = 0.6; G.shopRow = i; OG.audio.perfect(); OG.audio.sparkle(); OG.input.rumble(0.2, 0.5, 120);
+    save(); G.rows = buildRows(); G.shopFlash = 0.6; G.shopRow = i; OG.audio.perfect(); OG.audio.sparkle(); OG.input.rumble(0.2, 0.5, 120);
     return true;
   }
   const buy = act;
@@ -561,7 +572,7 @@
     if (n.zz <= 0) { n.zz = 0.9; floater('Z', o.x + o.face * 9, o.y - 13, '#dff3ff', 6.4); OG.audio.zz(); }
     if (inp.moveStrength > 0.6 && n.t > 0.5) { G.nap = null; return; }
     if (n.t >= n.dur) {
-      G.nap = null; G.belly = Math.min(1, G.belly + NAP.belly[G.home.bed - 1]); G.breath = 1; if (n.lodge) OG.lodge.onNap(xapi);
+      G.nap = null; G.belly = Math.min(1, G.belly + NAP.belly[G.home.bed - 1]); G.breath = 1; OG.danger.heal(xapi); if (n.lodge) OG.lodge.onNap(xapi);
       OG.audio.chime(); spark(o.x, o.y - 6, 14, '#fff2a0', 24); floater('Refreshed!', o.x, o.y - 20, '#fff4a8', 7); inp.rumble(0.1, 0.3, 100);
     }
   }
@@ -600,7 +611,7 @@
       const tv = G.travel; tv.t += dt;
       if (!tv.done && tv.t >= 0.4) {
         tv.done = true; const rx = OG.RAFTS[tv.j];
-        otter.x = rx; otter.y = SURF - 2; otter.vx = otter.vy = 0; trail.length = 0; G.nap = null;
+        G.air = null; G.onLand = false; otter.x = rx; otter.y = SURF - 2; otter.vx = otter.vy = 0; trail.length = 0; G.nap = null;
         for (const p of G.follow) { p.x = otter.x; p.y = otter.y; }
         const c = camTarget(null); cam.x = c.x; cam.y = c.y; G.visited[tv.j] = true; save();
       }
@@ -662,42 +673,60 @@
     G.throwLabel = G.nearRaft ? 'Nap' : 'Throw snack';
     OG.homeLevel = G.home.raft;
     G.actDim = !crack.active && !G.nearRaft && G.pouch.length === 0;
-    G.xnear = playing && !G.nearRaft && !crack.active && !G.nap ? OG.extras.nearest(o) : null;
+    const chz = OG.lodge.chiselTick(dt, inp, xapi, G, o, playing);
+    if (chz) inp.actionPressed = false;
+    G.xnear = playing && !G.nearRaft && !crack.active && !G.nap && !chz && !G.air ? OG.extras.nearest(o) : null;
     G.inLodge = playing && !G.nearRaft && !crack.active && OG.lodge.inside(o);
     if (G.padPaused && G.state !== 'pause') G.padPaused = false;
     if (G.xnear && G.xnear.kind === 'pal' && G.xnear.ref.friend && o.y <= SURF + 4 && G.pouch.length) G.xnear = null;   // keep A for cracking shells
-    G.lnear = G.inLodge && !G.xnear ? OG.lodge.nearest(o, G) : null;
-    if (G.lnear) { G.actLabel = G.lnear.what === 'build' ? 'Build' : G.lnear.what === 'stock' ? 'Stock' : 'Take'; G.actDim = false; G.throwLabel = 'Nap'; if (inp.actionPressed) { OG.lodge.act(G.lnear, xapi, G); inp.actionPressed = false; } }
+    G.lnear = playing && !G.nearRaft && !crack.active && !G.nap && !chz && !G.air && !G.xnear ? OG.lodge.nearest(o, G) : null;
+    if (G.lnear) { G.actLabel = G.lnear.what === 'build' ? 'Build' : G.lnear.what === 'chisel' ? 'Chisel' : G.lnear.what === 'stock' ? 'Stock' : 'Take'; G.actDim = false; G.throwLabel = 'Nap'; if (inp.actionPressed) { OG.lodge.act(G.lnear, xapi, G); inp.actionPressed = false; } }
     if (G.xnear) { G.actLabel = G.xnear.kind === 'pal' ? 'Say hi' : 'Dig!'; G.actDim = false; if (inp.actionPressed) { OG.extras.act(G.xnear, xapi, G, o); inp.actionPressed = false; } }
     if (!G.nearRaft && !G.inLodge && G.nap) G.nap = null;
-    if (playing && G.nearRaft && !crack.active && !G.nap && inp.actionPressed) { G.lodgeMenu = false; G.state = 'shop'; G.navPrev = 0; G.navX = 0; G.page = 0; G.sel = 0; G.rows = buildRows(); G.toastT = 0; G.bannerT = 0; OG.audio.ui(); return; }
+    if (playing && G.nearRaft && !crack.active && !G.nap && !chz && inp.actionPressed) { G.lodgeMenu = false; G.state = 'shop'; G.navPrev = 0; G.navX = 0; G.page = 0; G.sel = 0; G.rows = buildRows(); G.toastT = 0; G.bannerT = 0; OG.audio.ui(); return; }
     if (playing && !G.shopHinted && G.shells >= UPS[0].cost[0]) { G.shopHinted = true; toast('Shells! Spend them at the raft'); }
 
     let ix = playing ? inp.x : 0, iy = playing ? inp.y : 0, boost = playing && inp.boost;
     updateCrack(dt, playing, inp);
-    if (crack.active || G.nap) { ix = iy = 0; boost = false; }
+    if (crack.active || G.nap || chz) { ix = iy = 0; boost = false; }
+    if (G.onLand) iy = 0;
 
     const underwater = o.y > SURF + 3;
     const gasping = playing && G.breath <= 0;
     if (gasping && iy > 0) iy = 0;
 
     const sparkle = G.belly >= 0.8, cold = G.belly < 0.2;
-    const sp = MAXV * (1 + 0.12 * (G.up.speed - 1)) * (sparkle ? 1.2 : cold ? 0.85 : 1) * OG.lodge.speedMul() * (boost ? BOOST : 1);
+    const sp = MAXV * (1 + 0.12 * (G.up.speed - 1)) * (sparkle ? 1.2 : cold ? 0.85 : 1) * OG.lodge.speedMul() * OG.danger.speedMul() * (G.onLand ? 0.55 : 1) * (boost ? BOOST : 1);
+    if (playing && !G.air && !G.onLand && boost && o.y < SURF + 9 && o.y > SURF - 2 && o.vy < -66 && !crack.active && !G.nap && !chz) {   // fast enough: leap out like a dolphin
+      G.air = { t: 0, peak: o.y, dr: 0 }; o.vy = Math.max(-168, o.vy * 1.4); droplets(o.x, SURF - 1, 18); OG.audio.splash(); OG.audio.whoosh(); inp.rumble(0.2, 0.2, 90);
+      if (!G.leapHinted) { G.leapHinted = true; toast('Boost up through the surface to leap!'); }
+    }
     const mag = Math.hypot(ix, iy);
     const k = 1 - Math.exp(-(mag > 0 ? 6 : 2.5) * dt);
-    o.vx += (ix * sp - o.vx) * k;
-    o.vy += (iy * sp - o.vy) * k;
-    if (mag === 0) o.vy -= 22 * dt;    // gentle buoyancy: drift up when idle
-    if (gasping) o.vy -= 110 * dt;     // out of breath: bob up to the surface
+    o.vx += (ix * sp - o.vx) * (G.air ? k * 0.3 : k);
+    if (G.air) o.vy += 235 * dt; else o.vy += (iy * sp - o.vy) * k;
+    if (mag === 0 && !G.air) o.vy -= 22 * dt;    // gentle buoyancy: drift up when idle
+    if (gasping && !G.air) o.vy -= 110 * dt;     // out of breath: bob up to the surface
     const prevY = o.y;
     const cu = playing && !crack.active && !G.nap ? OG.extras.push(o) : [0, 0];
+    if (!G.air) cu[0] += OG.weather.push(o);
     o.x = clamp(o.x + (o.vx + cu[0]) * dt, 72, W - 14);
     o.y += (o.vy + cu[1]) * dt;
     if (G.nap && G.nap.lodge) { o.y = G.nap.y0; o.vy = 0; }
     const floor = OG.floorY(o.x) - 8;
     if (o.y > floor) { o.y = floor; if (o.vy > 0) o.vy = 0; }
-    const minY = crack.active || G.nap ? SURF - 3 : SURF - 1;
-    if (o.y < minY) { o.y = minY; if (o.vy < 0) o.vy = 0; }
+    const minY = G.air ? -120 : crack.active || G.nap ? SURF - 3 : SURF - 1;
+    if (o.y < minY && !G.onLand) { o.y = minY; if (o.vy < 0) o.vy = 0; }
+    if (G.air) {
+      G.air.t += dt; if (o.y < G.air.peak) G.air.peak = o.y;
+      G.air.dr -= dt; if (G.air.dr <= 0) { G.air.dr = 0.05; droplets(o.x, o.y + 2, 1); }
+      const lt = OG.shore.topAt(o.x);
+      if (lt !== null && o.vy > 0 && o.y >= lt - 5) { o.y = lt - 5; G.onLand = true; G.air = null; OG.audio.thud && OG.audio.thud(); }
+      else if (o.vy > 0 && o.y > SURF + 1) {
+        const a = G.air; G.air = null;
+        if (a.t > 0.7) { const h = Math.round(SURF - a.peak); G.leaps = (G.leaps || 0) + 1; G.shells += 1; floater('Leap! ' + h + 'm', o.x, SURF - 14, '#fff4a8', 6.4); spark(o.x, SURF - 6, 10, '#ffffff', 34); }
+      }
+    } else OG.shore.pin(o, G, dt);
     const lim = OG.depthLimit - 6; // your breath decides how deep you can dive
     if (o.y > lim) {
       o.y = lim; if (o.vy > 0) o.vy = 0;
@@ -720,11 +749,14 @@
     const speed = Math.hypot(o.vx, o.vy);
     o.moving = speed > 6;
     o.anim += dt * (o.moving ? 3 + speed * 0.09 : 1.2);
-    const tiltTarget = crack.flip > 0.5 ? -0.1 : clamp(o.vy / MAXV, -1, 1) * 0.6;
+    const tiltTarget = G.air ? clamp(o.vy / 115, -1, 1) * 1.05 : G.onLand ? 0 : crack.flip > 0.5 ? -0.1 : clamp(o.vy / MAXV, -1, 1) * 0.6;
     o.tilt += (tiltTarget - o.tilt) * Math.min(1, dt * 8);
 
     OG.extras.update(dt, o, G, xapi, playing);
     OG.lodge.update(dt, o, G, xapi, playing);
+    OG.danger.update(dt, o, G, xapi, playing);
+    OG.weather.update(dt, o, G, xapi, playing);
+    OG.shore.update(dt, o, G, xapi, playing);
     updateWorldLife(dt, playing);
     G.nose = [];
     const nr = NOSE[G.up.nose - 1];
@@ -744,14 +776,14 @@
 
     // breath and belly
     if (playing) {
-      if (underwater && !G.inLodge) G.breath = Math.max(0, G.breath - (dt / breathSecs()) * (boost ? 1.8 : 1));
+      if (underwater && !G.inLodge) G.breath = Math.max(0, G.breath - (dt / breathSecs()) * OG.danger.breathMul(o.x) * (boost ? 1.8 : 1));
       else G.breath = Math.min(1, G.breath + dt * 0.5);
       if (!G.airHinted && G.breath < 0.4 && underwater) { G.airHinted = true; toast('Big air bubbles refill your breath!'); }
       if (G.breath > 0 && G.breath < 0.25) {
         G.lowT -= dt;
         if (G.lowT <= 0) { G.lowT = 1.2; OG.audio.warn(); inp.rumble(0.3, 0, 90); }
       }
-      G.belly = Math.max(0, G.belly - dt / ((crack.active ? 300 : G.nap ? 1e9 : 160) * (1 + 0.15 * homeCount()) * (1 + 0.2 * (G.up.fur - 1)) * OG.lodge.bellyMul()));
+      G.belly = Math.max(0, G.belly - dt / ((crack.active ? 300 : G.nap ? 1e9 : 160) * (1 + 0.15 * homeCount()) * (1 + 0.2 * (G.up.fur - 1)) * OG.lodge.bellyMul() * OG.danger.bellyMul() * OG.danger.coldMul(o.x) * OG.weather.bellyMul(o)));
       if (sparkle) {
         G.sparkT -= dt;
         if (G.sparkT <= 0) { G.sparkT = 0.09; spark(o.x + (Math.random() - 0.5) * 24, o.y + (Math.random() - 0.5) * 10, 1, '#fff0a0', 6); }
@@ -987,13 +1019,16 @@
   function render(t) {
     ctx.setTransform(S, 0, 0, S, 0, 0);
     OG.art.back(ctx, cam, t);
+    OG.weather.back(ctx, cam, t);
     OG.art.main(ctx, cam, t);
     OG.art.caveBack(ctx, cam, t);
     OG.art.raft(ctx, cam, t);
+    OG.shore.draw(ctx, cam, t, G);
     OG.extras.drawBack(ctx, cam, t);
     drawItems(t);
     drawWorldThings(t);
     OG.lodge.draw(ctx, cam, t, G);
+    OG.danger.draw(ctx, cam, t, G);
     OG.extras.draw(ctx, cam, t, G);
     drawLife(t);
     drawShots(t);
@@ -1004,6 +1039,7 @@
     OG.art.surface(ctx, cam, t);
     OG.art.caveFront(ctx, cam, t);
     OG.art.front(ctx, cam, t);
+    OG.weather.front(ctx, cam, t);
     if (G.state !== 'title') OG.hud.draw(ctx, G, t);
     if (G.state === 'play' && !crack.active) {
       if (G.nearRaft) OG.hud.prompt(ctx, pos.sx, pos.sy, G, t, 'shop');

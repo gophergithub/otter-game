@@ -78,6 +78,7 @@
     }
     if (OG.extras && G.state !== 'title') OG.extras.hud(ctx, G, t);
     if (OG.lodge && G.state === 'play') OG.lodge.hud(ctx, G, t);
+    if (OG.danger && G.state === 'play') OG.danger.hud(ctx, G, t);
     if (G.state === 'play') hud.nose(ctx, G, t);
     if (G.state === 'play') hud.strip(ctx, G, t);
     if (G.state === 'play') hud.minimap(ctx, G, t);
@@ -112,6 +113,8 @@
     ctx.fillStyle = '#ffb347'; ctx.strokeStyle = '#3a2114'; ctx.lineWidth = 0.5;
     ctx.beginPath(); ctx.arc(px, y0 + h / 2, 2.3, 0, TAU); ctx.fill(); ctx.stroke();
     if (OG.lodge) OG.lodge.map(ctx, X, y0, h, G);
+    if (OG.danger) OG.danger.map(ctx, X, y0);
+    if (OG.shore) OG.shore.map(ctx, X, y0);
     ctx.globalAlpha = 1;
   };
 
@@ -339,7 +342,7 @@
       else if (max) text(ctx, 'MAX', r.x + r.w - 8, cy + 0.3, 5.8, '#9fe8a0', 'right');
       else if (u.locked) text(ctx, 'locked', r.x + r.w - 8, cy + 0.3, 5, '#ffcf8a', 'right');
       else {
-        if (u.build) OG.lodge.drawReq(ctx, u, r.x + 96, cy, hud._h);
+        if (u.build) OG.lodge.drawReq(ctx, u, r.x + 96, cy, hud._h); else if (u.mats && u.mats.length) OG.lodge.drawReq(ctx, u, r.x + 122, cy, hud._h);
         text(ctx, String(u.cost), r.x + r.w - 8, cy + 0.3, 6.4, can ? '#ffe28a' : '#ff9d8a', 'right');
         OG.drawClam(ctx, r.x + r.w - 14 - tw(ctx, String(u.cost), 6.4), cy + 2.4, 0.66, undefined, true);
       }
