@@ -33,6 +33,8 @@
     { name: 'reef', root: 62, bpm: 108, prog: [[0, 0], [5, 0], [7, 0], [5, 0]], scale: [0, 2, 4, 7, 9], timbre: 'steel', vol: 0.9, dens: 0.7, seed: 13, oct: 0 },
     { name: 'wreck', root: 64, bpm: 88, prog: [[0, 0], [10, 0], [5, 0], [0, 0]], scale: [0, 2, 4, 7, 9, 10], timbre: 'marimba', vol: 0.9, dens: 0.5, seed: 21, oct: -12 },
     { name: 'deep', root: 65, bpm: 66, prog: [[0, 0], [2, 0], [0, 0], [7, 0]], scale: [0, 2, 4, 6, 7, 11], timbre: 'bell', vol: 1, dens: 0.34, seed: 27, oct: 12 },
+    { name: 'ruins', root: 57, bpm: 78, prog: [[0, 0], [5, 0], [9, 1], [7, 0]], scale: [0, 2, 4, 7, 9], timbre: 'steel', vol: 0.9, dens: 0.4, seed: 33, oct: -12 },
+    { name: 'glacier', root: 62, bpm: 100, prog: [[0, 0], [7, 0], [9, 1], [4, 1]], scale: [0, 2, 4, 7, 9], timbre: 'bell', vol: 0.95, dens: 0.55, seed: 41, oct: 0 },
   ];
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
   function rngS(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }

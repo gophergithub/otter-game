@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.7.2';
+  OG.VERSION = '0.8.0';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -63,7 +63,7 @@
   const applyUps = () => { G.cap = 2 + G.up.pouch; OG.depthLimit = DEPTH[G.up.breath]; };
   const crackP = () => { const l = G.up.crack - 1; return { dur: 1.25 + 0.15 * l, pw: 2.2 + 0.5 * l, gw: 5.5 + 0.8 * l }; };
   // ---------- baby otters hiding around the sea (st: 0 hiding, 1 following you, 2 safe at the raft) ----------
-  G.pups = [...OG.caves.map((c) => c.x1 - 55), 4440, 8030].map((x, i) => ({ hx: x, hy: OG.floorY(x) - 7, x, y: OG.floorY(x) - 7, st: 0, raft: 0, ph: i * 1.7, face: i % 2 ? -1 : 1, joy: 0.6 }));
+  G.pups = [...OG.caves.slice(0, 5).map((c) => c.x1 - 55), 4440, 8030, ...OG.caves.slice(5).map((c) => c.x1 - 55)].map((x, i) => ({ hx: x, hy: OG.floorY(x) - 7, x, y: OG.floorY(x) - 7, st: 0, raft: 0, ph: i * 1.7, face: i % 2 ? -1 : 1, joy: 0.6 }));
   G.follow = []; G.immune = 0; G.hidden = false; G.sharkHinted = false; G.hideHinted = false;
   const homeCount = () => G.pups.filter((p) => p.st === 2).length;
   const SAVE_KEY = 'otter.save.v2';
@@ -76,10 +76,11 @@
     if (!old && sv && sv.home) for (const k in G.home) if (typeof sv.home[k] === 'number') G.home[k] = clamp(Math.round(sv.home[k]), 1, 3);
     if (!old && sv && typeof sv.pile === 'number') G.pile = clamp(Math.round(sv.pile), 0, 12);
     if (!old && sv && Array.isArray(sv.chests)) sv.chests.forEach((id) => { if (OG.chests[id]) OG.chests[id].open = true; });
+    if (!old && sv && sv.ex) OG.extras.load(sv.ex);
     if (sv && sv.up) for (const k in G.up) if (typeof sv.up[k] === 'number') G.up[k] = clamp(Math.round(sv.up[k]), 1, k === 'breath' ? 5 : 4);
   } catch (_) {}
   applyUps();
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up, home: G.home, pile: G.pile, pups: G.pups.map((p) => (p.st === 2 ? 2 : 0)), chests: OG.chests.filter((c) => c.open).map((c) => c.id) })); } catch (_) {} }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up, home: G.home, pile: G.pile, pups: G.pups.map((p) => (p.st === 2 ? 2 : 0)), chests: OG.chests.filter((c) => c.open).map((c) => c.id), ex: OG.extras.dump() })); } catch (_) {} }
   const toast = (s) => { G.toast = s; G.toastT = 2.6; };
 
   const MAXV = 62, BOOST = 1.7, BREATH_SECS = 32;
@@ -105,7 +106,7 @@
         items.push(mk(type, x)); k++;
       }
     };
-    const ZONES = [[230, 2000], [2050, 3850], [3900, 5700], [5750, 7550], [7600, 9550]];
+    const ZONES = OG.BIOMES.map((bm, i) => [i ? bm.x0 + 30 : 230, bm.x1 - 50]);
     const flat = (x) => Math.abs(OG.floorY(x + 7) - OG.floorY(x - 7)) < 9;
     const spread = (type, a, b, n, gap) => {
       for (let k = 0, tries = 0; k < n && tries < n * 60; tries++) {
@@ -114,11 +115,11 @@
         items.push(mk(type, x)); k++;
       }
     };
-    [20, 20, 18, 14, 10].forEach((n, i) => spread('clam', ZONES[i][0], ZONES[i][1], n, 70));
-    OG.rocks.filter((rk, i) => i % 3 === 0 && rk.x > 250 && flat(rk.x)).slice(0, 30).forEach((rk, i) => items.push(mk('urchin', rk.x + (i % 2 ? 1 : -1) * (rk.a + 4))));
-    [4, 5, 6, 5, 2].forEach((n, i) => spread('crab', ZONES[i][0], ZONES[i][1], n, 120));
-    [0, 0, 6, 7, 6].forEach((n, i) => spread('oyster', ZONES[i][0], ZONES[i][1], n, 110));
-    [0, 0, 0, 4, 6].forEach((n, i) => spread('lobster', ZONES[i][0], ZONES[i][1], n, 200));
+    [20, 20, 18, 14, 10, 24, 22].forEach((n, i) => spread('clam', ZONES[i][0], ZONES[i][1], n, 70));
+    OG.rocks.filter((rk, i) => i % 3 === 0 && rk.x > 250 && flat(rk.x)).slice(0, 46).forEach((rk, i) => items.push(mk('urchin', rk.x + (i % 2 ? 1 : -1) * (rk.a + 4))));
+    [4, 5, 6, 5, 2, 7, 7].forEach((n, i) => spread('crab', ZONES[i][0], ZONES[i][1], n, 120));
+    [0, 0, 6, 7, 6, 10, 9].forEach((n, i) => spread('oyster', ZONES[i][0], ZONES[i][1], n, 110));
+    [0, 0, 0, 4, 6, 8, 7].forEach((n, i) => spread('lobster', ZONES[i][0], ZONES[i][1], n, 200));
     OG.caves.forEach((c) => scatter('oyster', c.x0 + 100, c.x1 - 90, 3, 40, true));
     // trench bottoms hold the best food
     OG.TRENCHES.forEach((tr, i) => {
@@ -220,12 +221,14 @@
   const sharks = [
     mkShark(2500, 2100, 3800, 150, 330), mkShark(4500, 3950, 5650, 190, 400), mkShark(6300, 5800, 7500, 260, 470),
     mkShark(7900, 7650, 8500, 380, 640, 'angler'), mkShark(9000, 8600, 9500, 360, 620, 'angler'),
+    mkShark(10900, 9700, 12700, 260, 500), mkShark(10380, 10150, 10600, 430, 590, 'angler'), mkShark(14000, 12900, 15950, 130, 270),
   ];
   const shark = sharks[0];
   const EEL_CYC = {
     kelp: { safe: 2.8, warn: 1.0, strike: 0.25, hold: 0.55, retract: 0.55 },
     reef: { safe: 2.1, warn: 0.9, strike: 0.22, hold: 0.5, retract: 0.5 },
     deep: { safe: 1.6, warn: 0.8, strike: 0.2, hold: 0.45, retract: 0.4 },
+    ruins: { safe: 1.45, warn: 0.75, strike: 0.2, hold: 0.42, retract: 0.4 },
   };
   const eels = [], puffers = [];
   OG.caves.forEach((c, ci) => {
@@ -438,6 +441,13 @@
     }
   }
 
+  // what the extras (pals, rallies, digging) can do in the world
+  const xapi = {
+    floater: (s, x, y, col, size) => floater(s, x, y, col, size), spark: (x, y, n, col, spd) => spark(x, y, n, col, spd), toast: (s) => toast(s), save: () => save(),
+    shells: (n) => { G.shells += n; }, sfx: (n) => { try { OG.audio[n] && OG.audio[n](); } catch (_) {} },
+    banner: (name, sub) => { G.banner = { name, sub }; G.bannerT = 3.2; G.bannerAt = G.t; },
+  };
+
   // ---------- helpers ----------
   function toggleFs() {
     try { if (!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); } catch (_) {}
@@ -582,6 +592,8 @@
     G.throwLabel = G.nearRaft ? 'Nap' : 'Throw snack';
     OG.homeLevel = G.home.raft;
     G.actDim = !crack.active && !G.nearRaft && G.pouch.length === 0;
+    G.xnear = playing && !G.nearRaft && !crack.active && !G.nap ? OG.extras.nearest(o) : null;
+    if (G.xnear) { G.actLabel = G.xnear.kind === 'pal' ? 'Say hi' : 'Dig!'; G.actDim = false; if (inp.actionPressed) { OG.extras.act(G.xnear, xapi, G, o); inp.actionPressed = false; } }
     if (!G.nearRaft && G.nap) G.nap = null;
     if (playing && G.nearRaft && !crack.active && !G.nap && inp.actionPressed) { G.state = 'shop'; G.navPrev = 0; G.navX = 0; G.page = 0; G.sel = 0; G.rows = buildRows(); G.toastT = 0; OG.audio.ui(); return; }
     if (playing && !G.shopHinted && G.shells >= UPS[0].cost[0]) { G.shopHinted = true; toast('Shells! Spend them at the raft'); }
@@ -603,8 +615,9 @@
     if (mag === 0) o.vy -= 22 * dt;    // gentle buoyancy: drift up when idle
     if (gasping) o.vy -= 110 * dt;     // out of breath: bob up to the surface
     const prevY = o.y;
-    o.x = clamp(o.x + o.vx * dt, 72, W - 14);
-    o.y += o.vy * dt;
+    const cu = playing && !crack.active && !G.nap ? OG.extras.push(o) : [0, 0];
+    o.x = clamp(o.x + (o.vx + cu[0]) * dt, 72, W - 14);
+    o.y += (o.vy + cu[1]) * dt;
     const floor = OG.floorY(o.x) - 8;
     if (o.y > floor) { o.y = floor; if (o.vy > 0) o.vy = 0; }
     const minY = crack.active || G.nap ? SURF - 3 : SURF - 1;
@@ -634,6 +647,7 @@
     const tiltTarget = crack.flip > 0.5 ? -0.1 : clamp(o.vy / MAXV, -1, 1) * 0.6;
     o.tilt += (tiltTarget - o.tilt) * Math.min(1, dt * 8);
 
+    OG.extras.update(dt, o, G, xapi, playing);
     updateWorldLife(dt, playing);
     if (playing && !crack.active && !G.nap && inp.throwPressed) { if (G.nearRaft) startNap(); else doThrow(inp); }
     if (G.nap) updateNap(dt, inp);
@@ -888,8 +902,10 @@
     OG.art.main(ctx, cam, t);
     OG.art.caveBack(ctx, cam, t);
     OG.art.raft(ctx, cam, t);
+    OG.extras.drawBack(ctx, cam, t);
     drawItems(t);
     drawWorldThings(t);
+    OG.extras.draw(ctx, cam, t, G);
     drawLife(t);
     drawShots(t);
     drawBubbles();
@@ -902,6 +918,7 @@
     if (G.state !== 'title') OG.hud.draw(ctx, G, t);
     if (G.state === 'play' && !crack.active) {
       if (G.nearRaft) OG.hud.prompt(ctx, pos.sx, pos.sy, G, t, 'shop');
+      else if (G.xnear) OG.extras.prompt(ctx, cam, t, G, G.xnear);
       else if (otter.y <= SURF + 4 && G.pouch.length) OG.hud.prompt(ctx, pos.sx, pos.sy, G, t, G.pouch[0]);
     }
     OG.hud.floaters(ctx, floaters.map((f) => ({ text: f.text, x: f.x - cam.x, y: f.y - cam.y, life: f.life, color: f.color, size: f.size })));

@@ -75,6 +75,7 @@
       ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 0.4; ctx.stroke();
       if (st) { ctx.fillStyle = '#5a3620'; ctx.beginPath(); ctx.arc(px - 0.9, py - 0.3, 0.4, 0, TAU); ctx.arc(px + 0.9, py - 0.3, 0.4, 0, TAU); ctx.fill(); }
     }
+    if (OG.extras && G.state !== 'title') OG.extras.hud(ctx, G, t);
     if (G.state === 'play') hud.strip(ctx, G, t);
     if (G.state === 'play') hud.minimap(ctx, G, t);
     // biome banner
@@ -99,7 +100,7 @@
     const W = OG.C.W, w = 100, h = 5, x0 = VW - 5 - w, y0 = VH - 9;
     const X = (x) => x0 + (x / W) * w;
     ctx.globalAlpha = 0.85; panel(ctx, x0 - 3, y0 - 3.5, w + 6, h + 7);
-    const cols = ['#8fdcf0', '#2f9a62', '#e0708f', '#8a7a4a', '#2a3a8a'];
+    const cols = ['#8fdcf0', '#2f9a62', '#e0708f', '#8a7a4a', '#2a3a8a', '#c9a64a', '#cfe8f6'];
     OG.BIOMES.forEach((bm, i) => { ctx.fillStyle = cols[i]; ctx.fillRect(X(i ? bm.x0 : 0), y0, X(bm.x1) - X(i ? bm.x0 : 0) + 0.3, h); });
     ctx.fillStyle = 'rgba(10,12,30,0.85)'; OG.caves.forEach((c) => ctx.fillRect(X(c.x0), y0 + 1.2, X(c.x1) - X(c.x0), h - 2.4));
     ctx.fillStyle = 'rgba(0,10,40,0.6)'; OG.TRENCHES.forEach((tr) => ctx.fillRect(X(tr.c) - 1.6, y0 + h - 1.6, 3.2, 1.6));
@@ -323,4 +324,5 @@
     items.forEach((it) => { x += hint(ctx, G, it[0], it[1], x, 141, 5) + 6; });
     if (home) text(ctx, 'Left / right: Gear and Home pages', VW / 2, 151, 4.6, '#9fc3e3', 'center');
   };
+  hud._h = { text, panel, rr };
 })();

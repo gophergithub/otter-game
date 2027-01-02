@@ -55,6 +55,13 @@ The raft on the far left is home. Baby otters only move in there (+5 shells each
 - **Home menu** (action button at the Home Raft, then left/right for the Home page): **Feed the pups** uses your cheapest snack and makes every pup at home happy. Happy pups dig up shells, which pile up on the raft and are collected when you arrive. Pups get hungry again after a few minutes.
 - **Pup Toys** makes happy pups dig faster. **Big Raft** adds deck, a hut, then lanterns and bunting, and a bigger shell pile.
 
+## Friends, currents and other fun (v0.8)
+- **Otter pals:** 14 friendly otters in scarves swim and float around the sea (two per biome). Swim up and press the action button to say hi. The first hello makes a friend and gives a gift of shells. Friends wear a little heart, and you can say hi again every minute or so for a few shells. Meeting 4, 8 and all 14 pals gives bonus shells.
+- **Swift streams:** look for arrows in the water. Swim with them for a free boost (or against them for a workout). **Bubble geysers** in the trenches carry you up.
+- **Ring rally:** glowing rings hang in the water in some spots. Swim through the first one, then the rest in order before the timer runs out for a shell prize.
+- **Sparkle sand:** sandy patches that twinkle. Press the action button on one to dig for shells (sometimes a big pearl).
+- **Two new places:** **Sunken Ruins** (columns, arches, otter statues with treasure, octopuses) and **Frosty Bay** (icebergs, seals, penguins, narwhals, ice grotto). Dolphins leap at the surface all along the coast.
+
 ## Sound and music
 Each biome has its own soft, happy tune (different key, speed and instrument) and they crossfade as you swim. The music gets more muffled the deeper you dive. There are faint swimming sounds, baby otter squeaks, and whale song far away in the deep. Press M to turn the music off.
 

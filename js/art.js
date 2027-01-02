@@ -7,7 +7,7 @@
   'use strict';
   const OG = (window.OG = window.OG || {});
 
-  const VW = 320, VH = 180, W = 9600, H = 700, SURF = 60, FLOOR = 668;
+  const VW = 320, VH = 180, W = 16000, H = 700, SURF = 60, FLOOR = 668;
   const MAXCY = H - VH;
   OG.C = { VW, VH, W, H, SURF, FLOOR, MAXCX: W - VW, MAXCY };
   const TAU = Math.PI * 2;
@@ -34,6 +34,8 @@
     { id: 'reef', name: 'Coral Reef', x0: 3870, floor: 300, need: 3, tint: [255, 110, 150, 0.08], sand: [240, 226, 196] },
     { id: 'wreck', name: 'Shipwreck Bay', x0: 5720, floor: 405, need: 4, tint: [90, 120, 60, 0.13], sand: [170, 154, 124] },
     { id: 'deep', name: 'Deep Blue', x0: 7570, floor: 490, need: 4, tint: [20, 30, 120, 0.26], sand: [126, 124, 140] },
+    { id: 'ruins', name: 'Sunken Ruins', x0: 9600, floor: 430, need: 4, tint: [230, 190, 90, 0.12], sand: [196, 182, 140] },
+    { id: 'glacier', name: 'Frosty Bay', x0: 12800, floor: 290, need: 3, tint: [150, 215, 255, 0.16], sand: [214, 226, 238] },
   ];
   const NB = BIOMES.length;
   BIOMES.forEach((bm, i) => { bm.x1 = i < NB - 1 ? BIOMES[i + 1].x0 : W; });
@@ -58,6 +60,8 @@
     { id: 'reef', c: 4400, wb: 60, ww: 115, d: 155 },
     { id: 'wreck', c: 6250, wb: 65, ww: 120, d: 155 },
     { id: 'deep', c: 8080, wb: 70, ww: 125, d: 175 },
+    { id: 'ruins', c: 10380, wb: 65, ww: 120, d: 160 },
+    { id: 'glacier', c: 14380, wb: 60, ww: 115, d: 165 },
   ];
   OG.TRENCHES = TRENCHES;
   const caves = [
@@ -66,6 +70,8 @@
     { id: 'reef', x0: 4960, x1: 5340, hp: 54, T: 110, hue: 320, haz: 'eel', n: 2, name: 'Crystal Cave' },
     { id: 'wreck', x0: 6820, x1: 7220, hp: 58, T: 90, hue: 45, haz: 'puffer', n: 3, name: 'Ship Hold' },
     { id: 'deep', x0: 8600, x1: 9020, hp: 56, T: 120, hue: 190, haz: 'eel', n: 3, name: 'Glow Cavern' },
+    { id: 'ruins', x0: 11480, x1: 11900, hp: 56, T: 110, hue: 45, haz: 'eel', n: 3, name: 'Temple Hall' },
+    { id: 'glacier', x0: 15080, x1: 15480, hp: 54, T: 100, hue: 200, haz: 'puffer', n: 3, name: 'Ice Grotto' },
   ];
   OG.caves = caves;
   OG.caveAt = (x) => { for (const c of caves) if (x > c.x0 && x < c.x1) return c; return null; };
@@ -89,7 +95,7 @@
     const i = Math.floor(x), f = x - i;
     return floorArr[i] * (1 - f) + floorArr[i + 1] * f;
   };
-  OG.vents = [700, 1900, 2900, 3700, 4700, 5500, 6500, 7400, 8300, 9200].map((x) => ({ x, y: OG.floorY(x) }));
+  OG.vents = [700, 1900, 2900, 3700, 4700, 5500, 6500, 7400, 8300, 9200, 9900, 10800, 11700, 12400, 13300, 14100, 14900, 15700].map((x) => ({ x, y: OG.floorY(x) }));
 
   // ---------- caves: a rock slab with a tunnel underneath (roof bottom = floor - hp, wobbling along the cave) ----------
   const hpAt = (c, x) => c.hp + 6 * Math.sin((x - c.x0) * 0.024 + c.x0);
@@ -108,7 +114,7 @@
   const rocks = [];
   {
     const r = rng(31);
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 150; i++) {
       const rx = Math.round(200 + r() * (W - 240)); if (nearCave(rx)) continue;
       rocks.push({ x: rx, a: 8 + r() * 11, h: 6 + r() * 9, pts: Array.from({ length: 9 }, () => 0.86 + r() * 0.28), moss: r() < 0.5 });
     }
@@ -235,9 +241,10 @@
     cluster(3870, 5720, 16, 45, 90);       // a few tall stalks on the reef to hide in
     cluster(5720, 7570, 16, 40, 85);
     cluster(7570, 9560, 14, 50, 110);
+    cluster(9650, 12750, 12, 35, 75);      // ruins: a few old kelp stalks among the stones
     const g = rng(22);
     const blades = (x0, x1, n) => { for (let i = 0; i < n; i++) { const x = x0 + g() * (x1 - x0); if (!nearCave(x)) grass.push({ x, len: 8 + g() * 9, w: 1.3, ph: g() * TAU, amp: 2.2 }); } };
-    blades(60, 2020, 260); blades(2020, 3870, 110); blades(3870, 5720, 60); blades(5720, 7570, 26);
+    blades(60, 2020, 260); blades(2020, 3870, 110); blades(3870, 5720, 60); blades(5720, 7570, 26); blades(9650, 12750, 50);
     const cr = rng(23);   // coral grows in patches with open sand between
     const coralPatches = (x0, x1, np, big) => {
       for (let p = 0; p < np; p++) {
@@ -260,9 +267,9 @@
         for (let k = 0; k < n; k++) glowPlants.push({ x: px + (gp() - 0.5) * 50, len: 14 + gp() * 20, ph: gp() * TAU });
       }
     };
-    glow(7640, 9560, 22); glow(4330, 4470, 2); glow(6180, 6320, 2);
+    glow(7640, 9560, 22); glow(4330, 4470, 2); glow(6180, 6320, 2); glow(9700, 12700, 12);
     const jl = (x0, x1, n, yLo) => { for (let i = 0; i < n; i++) { const x = x0 + gp() * (x1 - x0); if (nearCave(x)) continue; const ymax = fy(x) - 40; jellies.push({ x, y: Math.min(yLo + gp() * 150, ymax), ph: gp() * TAU, s: 0.8 + gp() * 0.6, sp: 0.15 + gp() * 0.2 }); } };
-    jl(7640, 9540, 26, 330); jl(4300, 4500, 4, 330); jl(6150, 6350, 4, 380); jl(5800, 7400, 6, 300);
+    jl(9700, 12700, 16, 300); jl(12850, 15950, 12, 150); jl(7640, 9540, 26, 330); jl(4300, 4500, 4, 330); jl(6150, 6350, 4, 380); jl(5800, 7400, 6, 300);
 
     // ---- sea-floor decorations, different in every biome ----
     const pr = rng(26);
@@ -278,6 +285,15 @@
     sprinkle('sponge', 3900, 5700, 26, (q) => ({ hue: [40, 20, 310, 200][Math.floor(q() * 4)] })); sprinkle('sponge', 5730, 7560, 26, (q) => ({ hue: [30, 190, 280][Math.floor(q() * 3)] }));
     sprinkle('sponge', 7580, 9560, 24, (q) => ({ hue: [190, 260, 160][Math.floor(q() * 3)] }));
     [5890, 6560, 7390].forEach((x, i) => props.push({ kind: 'wreck', x, s: [1.15, 0.9, 1.3][i], ph: i, hue: 0 }));
+    // sunken ruins: broken columns, arches and three stone otter statues guarding treasure
+    sprinkle('pillar', 9650, 12750, 26, (q) => ({ h: 22 + q() * 30 }));
+    sprinkle('arch', 9700, 12700, 7);
+    [10050, 11150, 12330].forEach((x, i) => props.push({ kind: 'statue', x, s: 1.1, ph: i * 2, hue: 0 }));
+    sprinkle('sponge', 9650, 12750, 18, (q) => ({ hue: [40, 180, 300][Math.floor(q() * 3)] }));
+    sprinkle('star', 9650, 12750, 14, (q) => ({ hue: [8, 24, 330][Math.floor(q() * 3)] }));
+    // frosty bay: ice spires on the seabed
+    sprinkle('icespire', 12850, 15950, 44, (q) => ({ h: 14 + q() * 24 }));
+    sprinkle('star', 12850, 15950, 16, () => ({ hue: 200 }));
 
     // ---- swimming critters (ambient; they share the water with you) ----
     const cr2 = rng(27);
@@ -290,6 +306,17 @@
     const SCH = [['#ffd34a', 'shallows', 250, 2000, 70, 150], ['#9fd6ff', 'kelp', 2050, 3850, 90, 200], ['#ffe85a', 'reef', 3900, 5700, 120, 260], ['#ff8fb0', 'reef', 3900, 5700, 150, 280], ['#8fe0d0', 'wreck', 5750, 7550, 240, 380], ['#c7b9ff', 'wreck', 5750, 7550, 260, 400], ['#9fd6ff', 'shallows', 250, 2000, 100, 140], ['#ffffff', 'kelp', 2050, 3850, 150, 260]];
     SCH.forEach((sc, i) => crit('school', sc[2], sc[3], sc[4], sc[5], 2, { col: sc[0], n: 6 + (i % 3) * 2, sp: 12 + cr2() * 9, amp: 6 }));
     crit('lantern', 7600, 9550, 330, 600, 24, { sp: 5 });
+    // more life everywhere, and the two new biomes
+    crit('turtle', 5750, 7550, 200, 300, 2, { sp: 6 }); crit('turtle', 9650, 12750, 150, 330, 4, { sp: 6 });
+    crit('manta', 2050, 3850, 130, 200, 1, { sp: 8 }); crit('manta', 5750, 7550, 260, 360, 2, { sp: 7 }); crit('manta', 7600, 9550, 330, 520, 2, { sp: 7 }); crit('manta', 9650, 12750, 250, 400, 3, { sp: 7 });
+    crit('ray', 250, 2000, 90, 130, 2, { sp: 9 }); crit('ray', 9650, 12750, 280, 380, 2, { sp: 9 });
+    crit('puffer', 250, 2000, 80, 120, 3, { sp: 5 }); crit('puffer', 9650, 12750, 260, 380, 4, { sp: 5 });
+    crit('penguin', 12850, 15950, 70, 200, 14, { sp: 16 }); crit('narwhal', 12850, 15950, 120, 240, 4, { sp: 8 });
+    const SCH2 = [['#ffd34a', 9650, 12750, 200, 400], ['#9fd6ff', 9650, 12750, 180, 340], ['#ff8fb0', 9650, 12750, 260, 420], ['#ffffff', 12850, 15950, 90, 250], ['#9fd6ff', 12850, 15950, 120, 260], ['#8fe0d0', 12850, 15950, 150, 280], ['#ffe85a', 250, 2000, 90, 140], ['#ff8fb0', 2050, 3850, 110, 220], ['#c7b9ff', 5750, 7550, 300, 440], ['#ffd34a', 7600, 9550, 360, 520]];
+    SCH2.forEach((sc, i) => crit('school', sc[1], sc[2], sc[3], sc[4], 2, { col: sc[0], n: 7 + (i % 3) * 2, sp: 11 + cr2() * 9, amp: 6 }));
+    crit('lantern', 12850, 15950, 260, 440, 6, { sp: 4 }); crit('lantern', 9650, 12750, 350, 580, 10, { sp: 5 });
+    const octo = (x0, x1, n, hues) => { for (let i = 0; i < n; i++) { const x = x0 + cr2() * (x1 - x0); if (nearCave(x) || nearTrench(x, 10)) continue; critters.push({ kind: 'octopus', x, y: fy(x) + 1, ph: cr2() * TAU, hue: hues[i % hues.length], still: true, s: 0.9 + cr2() * 0.4 }); } };
+    octo(3960, 5660, 6, [330, 20, 280]); octo(5760, 7500, 5, [200, 30, 150]); octo(7620, 9500, 4, [260, 190]); octo(9650, 12750, 10, [20, 330, 40, 180]);
     crit('lantern', 4250, 4550, 300, 440, 4, { sp: 4 }); crit('lantern', 6130, 6370, 420, 540, 4, { sp: 4 });
     for (let i = 0; i < 16; i++) {
       const x = 2080 + cr2() * 1720; if (nearCave(x)) continue;
@@ -298,6 +325,10 @@
     for (let i = 0; i < 16; i++) {
       const x = 260 + cr2() * 1700; if (nearCave(x)) continue;
       critters.push({ kind: 'seahorse', x, y: fy(x) - 14 - cr2() * 20, ph: cr2() * TAU, hue: [50, 20][i % 2], still: true });
+    }
+    for (let i = 0; i < 16; i++) {   // seahorses sway in the ruins too
+      const x = 9700 + cr2() * 3000; if (nearCave(x)) continue;
+      critters.push({ kind: 'seahorse', x, y: fy(x) - 16 - cr2() * 40, ph: cr2() * TAU, hue: [50, 190, 320][i % 3], still: true });
     }
     // clownfish pairs hover near reef anemones
     props.filter((q) => q.kind === 'anemone' && q.x > 3900).forEach((q, i) => { if (i % 2 === 0) critters.push({ kind: 'clown', x: q.x, y: fy(q.x) - 16, ph: cr2() * TAU, still: true }); });
@@ -316,8 +347,10 @@
     caves.forEach((c) => { const x = (c.x0 + c.x1) / 2 + 20; airs.push({ x, y: (roofB(c, x) + fy(x)) / 2 }); });
 
     // ---- treasure chests: one at the bottom of each trench, one in each shipwreck ----
-    TRENCHES.forEach((tr, i) => chests.push({ x: tr.c + (i % 2 ? 22 : -22), v: [8, 14, 22, 34, 50][i], open: false }));
+    TRENCHES.slice(0, 5).forEach((tr, i) => chests.push({ x: tr.c + (i % 2 ? 22 : -22), v: [8, 14, 22, 34, 50][i], open: false }));
     props.filter((q) => q.kind === 'wreck').forEach((q) => chests.push({ x: q.x - 16 * q.s, v: 18, open: false }));
+    TRENCHES.slice(5).forEach((tr, i) => chests.push({ x: tr.c + (i % 2 ? 22 : -22), v: [64, 80][i], open: false }));
+    props.filter((q) => q.kind === 'statue').forEach((q, i) => chests.push({ x: q.x + 20, v: 36 + i * 4, open: false }));
     chests.forEach((c, i) => { c.id = i; c.y = fy(c.x) - 5; });
   }
   airs.forEach((a, i) => { a.id = i; });
@@ -523,13 +556,14 @@
   function drawProps(ctx, cam, t) {
     const F = OG.fauna;
     for (const q of props) {
-      const sx = q.x - cam.x, span = q.kind === 'wreck' ? 60 : 12;
+      const sx = q.x - cam.x, span = q.kind === 'wreck' ? 60 : q.kind === 'arch' ? 50 : 16;
       if (sx < -span || sx > VW + span) continue;
       const fy = OG.floorY(q.x) - cam.y;
       if (q.kind === 'star') F.starfish(ctx, sx, fy + 1, q.hue, q.s);
       else if (q.kind === 'anemone') F.anemone(ctx, sx, fy + 1, q.hue, q.s, t, q.ph);
       else if (q.kind === 'sponge') F.sponge(ctx, sx, fy + 1.5, q.hue, q.s);
       else if (q.kind === 'wreck') F.wreck(ctx, sx, fy, q.s, t);
+      else if (F[q.kind]) F[q.kind](ctx, sx, fy + 1, q.s, t, q.ph, q);
     }
   }
   function drawCritters(ctx, cam, t) {
@@ -550,7 +584,9 @@
         case 'school': F.school(ctx, sx, sy, dir, t, c.col, c.n, c.ph * 9); break;
         case 'lantern': F.lantern(ctx, sx, sy, dir, t, c.ph * 9); break;
         case 'seahorse': F.seahorse(ctx, sx, sy, t, c.ph, c.hue); break;
+        case 'octopus': F.octopus(ctx, sx, sy, c.s || 1, t, c.hue, c.ph); break;
         case 'clown': F.clown(ctx, sx + Math.cos(t * 0.8 + c.ph) * 9, sy + Math.sin(t * 1.3 + c.ph) * 3, Math.sin(t * 0.8 + c.ph) > 0 ? -1 : 1, t, c.ph); F.clown(ctx, sx + Math.cos(t * 0.8 + c.ph + 2.4) * 7, sy - 3 + Math.sin(t * 1.1 + c.ph) * 3, Math.sin(t * 0.8 + c.ph + 2.4) > 0 ? -1 : 1, t, c.ph + 2); break;
+        default: if (F[c.kind]) F[c.kind](ctx, sx, sy, dir, t, c.ph * 9); break;
       }
     }
   }
@@ -630,7 +666,7 @@
   };
 
   // the home raft (upgrade shop)
-  OG.RAFTS = [150, 2100, 3950, 5800, 7650]; OG.RAFT_X = 150;
+  OG.RAFTS = [150, 2100, 3950, 5800, 7650, 9680, 12880]; OG.RAFT_X = 150;
   OG.homeLevel = 1;
   function drawRaft(ctx, cam, t, rx, idx) {
     const lvl = idx === 0 ? OG.homeLevel || 1 : 1, planks = idx === 0 ? 2 + lvl : 3, half = planks * 5.75;
