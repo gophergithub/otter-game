@@ -520,8 +520,13 @@
     const h = OG.hud._h;
     const have = MATS.filter((m) => L.mats[m.id] > 0);
     if (have.length) {
-      const w = 12.4, x0 = VW - 8 - have.length * w;
-      have.forEach((m, i) => { const x = x0 + i * w; matIcon(ctx, m.id, x + 3.6, 53, 0.78); h.text(ctx, String(L.mats[m.id]), x + 7.4, 54, 5.4, '#fff4d0', 'left'); });
+      // two rows, up to 6 per row, right-aligned (v0.24: was one cramped row)
+      const w = 18, per = 6, rows = Math.ceil(have.length / per);
+      ctx.fillStyle = 'rgba(6,28,56,0.38)'; h.rr(ctx, VW - 6 - Math.min(per, have.length) * w, 46, Math.min(per, have.length) * w, rows * 11 + 1.6, 3); ctx.fill();
+      have.forEach((m, i) => {
+        const r = Math.floor(i / per), inRow = Math.min(per, have.length - r * per), c = i - r * per, x = VW - 6 - inRow * w + c * w, y = 52 + r * 11;
+        matIcon(ctx, m.id, x + 4.6, y, 0.8); h.text(ctx, String(L.mats[m.id]), x + 9.4, y + 1, 5.4, '#fff4d0', 'left');
+      });
     }
     L.chiselHud(ctx, G, t);
     if (L.buff.t > 0) {

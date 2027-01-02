@@ -199,3 +199,6 @@ A new **Expert** page at the Home Raft holds the deepest upgrades, each gated be
 - **Bubble Aegis** (Sprint Tail 2): bubble shield lasts longer and recharges faster.
 - **Showboat** (Pump Muscles 3): air tricks earn 15% more Style per level.
 - **Salvage Paws** (Rock Paws 3): veins sometimes give an extra crystal.
+
+## v0.24 - Resource bar
+Materials now show in two tidy rows (up to six per row) on a soft panel instead of one cramped line.
