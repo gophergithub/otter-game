@@ -13,12 +13,12 @@
     x: 0, y: 0, lookX: 0, lookY: 0, moveStrength: 0, source: 'none',
     boost: false, action: false,
     actionPressed: false, boostPressed: false, clickPressed: false, throwPressed: false, mutePressed: false, dashPressed: false, shieldPressed: false, sonarPressed: false,
-    pausePressed: false, fsPressed: false, anyPressed: false, helpPressed: false, mouseMoved: false, mouse: null,
+    pausePressed: false, fsPressed: false, anyPressed: false, helpPressed: false, legendPressed: false, mouseMoved: false, mouse: null,
     device: 'kb', padConnected: false, padEvent: null,
   });
 
   const keys = {};
-  const pq = { dash: false, shield: false, sonar: false, mute: false, throw: false, action: false, boost: false, click: false, pause: false, fs: false, any: false, help: false };
+  const pq = { dash: false, shield: false, sonar: false, mute: false, throw: false, action: false, boost: false, click: false, pause: false, fs: false, any: false, help: false, legend: false };
   const mouse = { x: 0, y: 0, down: false };
   inp.mouse = mouse;
   let mouseMovedFlag = false;
@@ -39,6 +39,7 @@
       if (e.code === 'KeyF') pq.fs = true;
       if (e.code === 'KeyM') pq.mute = true;
       if (e.code === 'KeyH' || e.code === 'F1') pq.help = true;
+      if (e.code === 'KeyL') pq.legend = true;
     }
     keys[e.code] = true;
     if (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'F1') e.preventDefault();
@@ -148,7 +149,7 @@
       boostEdge: edge(1) || edge(7),
       dashEdge: edge(4), shieldEdge: edge(5), sonarEdge: edge(6),
       actionEdge: edge(0), throwEdge: edge(2),
-      startEdge: edge(9), backEdge: edge(8), helpEdge: edge(3),
+      startEdge: edge(9), backEdge: edge(8), helpEdge: edge(3), legendEdge: edge(12),
       anyEdge: now.some((v, i) => v && !prev[i]),
       active: Math.hypot(x, y) > 0.05 || now.some(Boolean),
     };
@@ -172,9 +173,9 @@
   inp.update = function () {
     inp.mutePressed = pq.mute; inp.throwPressed = pq.throw; inp.actionPressed = pq.action; inp.boostPressed = pq.boost; inp.clickPressed = pq.click;
     inp.dashPressed = pq.dash; inp.shieldPressed = pq.shield; inp.sonarPressed = pq.sonar;
-    inp.pausePressed = pq.pause; inp.fsPressed = pq.fs; inp.anyPressed = pq.any; inp.helpPressed = pq.help;
+    inp.pausePressed = pq.pause; inp.fsPressed = pq.fs; inp.anyPressed = pq.any; inp.helpPressed = pq.help; inp.legendPressed = pq.legend;
     pq.dash = pq.shield = pq.sonar = false;
-    pq.mute = pq.throw = pq.action = pq.boost = pq.click = pq.pause = pq.fs = pq.any = pq.help = false;
+    pq.mute = pq.throw = pq.action = pq.boost = pq.click = pq.pause = pq.fs = pq.any = pq.help = pq.legend = false;
     inp.mouseMoved = mouseMovedFlag; mouseMovedFlag = false;
 
     let kx = 0, ky = 0;
@@ -209,6 +210,7 @@
       if (pad.startEdge) inp.pausePressed = true;
       if (pad.backEdge) inp.fsPressed = true;
       if (pad.helpEdge) inp.helpPressed = true;
+      if (pad.legendEdge) inp.legendPressed = true;
       if (pad.anyEdge) inp.anyPressed = true;
       if (pad.active) inp.device = 'pad';
     }

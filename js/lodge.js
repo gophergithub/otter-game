@@ -11,7 +11,7 @@
   const rngS = (s) => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
   const E = (ctx, x, y, rx, ry) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); };
 
-  const LX = 265, AQX = 372, BASE = OG.floorY(LX), CAP = 24, RESET = 35 * 60 * 1000, VRESET = 60 * 60 * 1000;
+  const LX = 265, AQX = 372, BASE = OG.floorY(LX), CAP = 24, RESET = 40 * 60 * 1000, VRESET = 75 * 60 * 1000;   // minutes of actual play (OG.playMs), not wall-clock
   L.LX = LX; L.AQX = AQX; L.BASE = BASE;
 
   // one building material per biome, in biome order
@@ -155,7 +155,7 @@
           const add = Math.min(c.n.n + (c.miss === 0 ? 1 : 0) + (L.lv.shop >= 4 ? 1 : 0), CAP - L.mats[c.n.mat]);
           if (add > 0) { L.mats[c.n.mat] += add; api.floater('+' + add + ' ' + MATS.find((m) => m.id === c.n.mat).name, c.n.x, c.n.y - 16, '#fff4c0', 6.4); }
           else api.toast('That bag is full!');
-          c.n.taken = true; c.n.at = Date.now(); c.n.crack = 0; api.sfx('perfect'); api.spark(c.n.x, c.n.y - 6, 26, '#ffffff', 50);
+          c.n.taken = true; c.n.at = OG.playMs || 1; c.n.crack = 0; api.sfx('perfect'); api.spark(c.n.x, c.n.y - 6, 26, '#ffffff', 50);
           api.toast(c.miss === 0 ? 'Perfect chiselling! Bonus material' : 'Rare find!'); api.save(); L.ch = null;
         }
       } else { c.miss++; api.sfx('miss'); if (c.hits > 0) { c.hits--; c.n.crack = c.hits / c.need; } }
@@ -164,14 +164,14 @@
   };
 
   // ---------- persistence ----------
-  L.dump = () => ({ mats: L.mats, lv: L.lv, pantry: L.pantry, salves: L.salves, nodes: nodes.filter((q) => q.taken).map((q) => [q.id, q.at || Date.now()]) });
+  L.dump = () => ({ mats: L.mats, lv: L.lv, pantry: L.pantry, salves: L.salves, nodes: nodes.filter((q) => q.taken).map((q) => [q.id, q.at || OG.playMs || 1]) });
   L.load = (d) => {
     if (!d) return;
     if (d.mats) MATS.forEach((m) => { if (typeof d.mats[m.id] === 'number') L.mats[m.id] = clamp(Math.round(d.mats[m.id]), 0, CAP); });
     if (d.lv) PIECES.forEach((p) => { if (typeof d.lv[p.id] === 'number') L.lv[p.id] = clamp(Math.round(d.lv[p.id]), 1, p.max); });
     if (typeof d.salves === 'number') L.salves = clamp(Math.round(d.salves), 0, 3);
     if (Array.isArray(d.pantry)) L.pantry = d.pantry.filter((t) => typeof t === 'string').slice(0, 9);
-    (d.nodes || []).forEach((e) => { const q = nodes[e[0]]; if (q) { q.taken = true; q.at = e[1] || Date.now(); } });
+    (d.nodes || []).forEach((e) => { const q = nodes[e[0]]; if (q) { q.taken = true; q.at = e[1] && e[1] < 1e11 ? e[1] : (OG.playMs || 1); } });
   };
 
   // ---------- building ----------
@@ -254,7 +254,7 @@
   };
   L.update = function (dt, o, G, api, playing) {
     if (L.buff.t > 0) L.buff.t -= dt;
-    const now = Date.now();
+    const now = OG.playMs || 0;
     for (const q of nodes) {
       if (q.taken) { if (q.at && now - q.at > (q.vein ? VRESET : RESET)) { q.taken = false; q.at = 0; } continue; }
       if (!playing || q.vein) continue;

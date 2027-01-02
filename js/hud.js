@@ -242,13 +242,39 @@
     const tips = [
       'Boost up near the surface and tap A fast to pump a super launch!',
       'In the air: A roll, X double spin, LB back, RB front, LT superman. Land for Style!',
-      'Spend Style on lodge decor with real perks. Sonar shows food, veins and eggs.',
+      'Sonar shows food, veins and eggs. L (or D-pad up) shows where to find materials.',
     ];
     tips.forEach((tp, i) => text(ctx, tp, VW / 2, ty + 3 + i * 8, 5.2, '#cfeaff', 'center'));
     const gw = OG.glyphW(d, 'help', 1) || OG.glyphW(d, 'pause', 1);
     const act = OG.glyphW(d, 'help', 1) ? 'help' : 'pause';
     if (gw) hint(ctx, G, act, 'Close', VW / 2 - (gw + 3 + tw(ctx, 'Close', 5.4)) / 2, 164, 5.4);
     else text(ctx, 'Tap to close', VW / 2, 164, 5.4, '#dff3ff', 'center');
+  };
+
+  // ---------- materials legend (L / D-pad up) ----------
+  hud.legend = function (ctx, G, t) {
+    const Lg = OG.lodge, B = OG.BIOMES, Wd = OG.C.W || 16000, o = OG.otterRef;
+    ctx.fillStyle = 'rgba(3,18,40,0.78)'; ctx.fillRect(0, 0, VW, VH);
+    panel(ctx, 8, 5, 304, 170);
+    text(ctx, 'Where to find materials', VW / 2, 16, 8.4, '#fff4cf', 'center');
+    const SX = 140, SW = 148, y0 = 30, rh = 16.2, COL = { wood: '#e0b070', kelp: '#5fd08a', coral: '#ff6f9a', plank: '#d9a35e', pearl: '#bfe9ff', stone: '#e6dcae', ice: '#a8e6ff', void: '#c98cff' };
+    text(ctx, 'Bright dots = ready. Dim = taken. The arrow is you.', SX + SW / 2, 24, 4.2, '#a9d4f5', 'center');
+    Lg.MATS.forEach((m, i) => {
+      const y = y0 + i * rh, ns = Lg.nodes.filter((q) => q.mat === m.id), ready = ns.filter((q) => !q.taken).length, veins = ns.filter((q) => q.vein).length;
+      const place = i === 7 ? 'The Abyss' : B[i].name;
+      ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(14, y - 6.5, 292, rh - 1.6);
+      Lg.icon(ctx, m.id, 22, y + 0.5, 1);
+      text(ctx, m.name + '  ' + Lg.mats[m.id] + '/24', 31, y - 2, 5.2, '#fff', 'left');
+      text(ctx, place + ' (' + (veins === ns.length ? 'chisel' : veins ? 'pick up + chisel' : 'pick up') + ')', 31, y + 3.6, 3.9, '#a9d4f5', 'left');
+      // the whole world in one strip, biomes tinted
+      B.forEach((bm) => { ctx.fillStyle = 'rgba(' + bm.sand[0] + ',' + bm.sand[1] + ',' + bm.sand[2] + ',0.28)'; ctx.fillRect(SX + (bm.x0 / Wd) * SW, y - 3.4, ((bm.x1 - bm.x0) / Wd) * SW, 6.6); });
+      ns.forEach((q) => { ctx.fillStyle = q.taken ? 'rgba(255,255,255,0.28)' : COL[m.id] || '#fff'; const r = q.taken ? 0.7 : 1.3; ctx.beginPath(); ctx.arc(SX + (q.x / Wd) * SW, y - 0.2, r, 0, TAU); ctx.fill(); });
+      if (o) { const px = SX + (o.x / Wd) * SW; ctx.fillStyle = '#ffe070'; ctx.beginPath(); ctx.moveTo(px, y - 3.6); ctx.lineTo(px - 1.6, y - 6.2); ctx.lineTo(px + 1.6, y - 6.2); ctx.fill(); }
+      text(ctx, ready + '/' + ns.length, 304, y - 0.2, 4.6, ready ? '#dfffe0' : '#ffb0a0', 'right');
+    });
+    text(ctx, 'Sonar (LT / C) shows nearby veins. Marina\'s garden grows more. Structures hide extra veins.', VW / 2, 162, 4.4, '#cfeaff', 'center');
+    const d = G.device, gw = OG.glyphW(d, 'help', 1) || OG.glyphW(d, 'pause', 1), act = OG.glyphW(d, 'help', 1) ? 'help' : 'pause';
+    if (gw) hint(ctx, G, act, 'Close', VW / 2 - (gw + 3 + tw(ctx, 'Close', 5)) / 2, 169, 5); else text(ctx, 'Tap to close', VW / 2, 169, 5, '#dff3ff', 'center');
   };
 
   // ---------- raft shop ----------

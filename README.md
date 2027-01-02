@@ -154,3 +154,7 @@ Code: `js/struct.js`; the flattened building sites are `SITES` in `js/art.js`.
 - **Happiness:** fades slowly in real time (even while you are away, never below 15%). Give her snacks (better snacks, more happiness) or a cuddle. Happy (50%+): pups dig faster; very happy (75%+): she restocks the pantry.
 - **Family tab** (lodge menu and Home Raft): **Kelp Garden** (she grows materials; harvest it in the lodge), **Pearl Vanity** (slower happiness loss, gifts count more), **Family Nook** (up to 3 kids who swim around with her and find shells).
 - Code: `js/family.js`; save key `fm`. Her name is `F.NAME` in that file.
+
+## v0.17.1
+- Refill timers now count minutes of actual play (lodge and raft menus count, being away does not): chests 30 min, plain materials 40 min, veins 75 min.
+- **Materials legend:** press L (keyboard) or D-pad up (Xbox pad) to see where each material is found, with a world strip showing every vein or pickup (bright = ready, dim = taken) and where you are.

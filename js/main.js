@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.17.0';
+  OG.VERSION = '0.17.1';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -88,10 +88,11 @@
     const old = !sv;
     if (old) sv = JSON.parse(localStorage.getItem('otter.save.v1') || 'null'); // v1 worlds had different pups and chests
     if (sv && typeof sv.shells === 'number') G.shells = sv.shells;
+    if (!old && sv && typeof sv.pm === 'number') OG.playMs = sv.pm;
     if (!old && sv && Array.isArray(sv.pups)) sv.pups.forEach((v, i) => { if (v === 2 && G.pups[i]) G.pups[i].st = 2; });
     if (!old && sv && sv.home) for (const k in G.home) if (typeof sv.home[k] === 'number') G.home[k] = clamp(Math.round(sv.home[k]), 1, 3);
     if (!old && sv && typeof sv.pile === 'number') G.pile = clamp(Math.round(sv.pile), 0, 12);
-    if (!old && sv && Array.isArray(sv.chests)) sv.chests.forEach((id) => { const c = OG.chests[id]; if (c) { c.open = true; c.at = (sv.chestT && sv.chestT[id]) || Date.now(); } });
+    if (!old && sv && Array.isArray(sv.chests)) sv.chests.forEach((id) => { const c = OG.chests[id]; if (c) { c.open = true; const ct = sv.chestT && sv.chestT[id]; c.at = ct && ct < 1e11 ? ct : OG.playMs; } });
     if (!old && sv && Array.isArray(sv.rafts)) sv.rafts.forEach((i) => { if (i >= 0 && i < G.visited.length) G.visited[i] = true; });
     if (sv && sv.up) for (const k in G.up) if (typeof sv.up[k] === 'number') G.up[k] = clamp(Math.round(sv.up[k]), 1, k === 'breath' ? 8 : 4);
     try { if (!old && sv && sv.ex) OG.extras.load(sv.ex); } catch (_) {}
@@ -103,7 +104,7 @@
     try { if (!old && sv && sv.fm) OG.family.load(sv.fm); } catch (_) {}
   } catch (_) {}
   applyUps();
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up, home: G.home, pile: G.pile, pups: G.pups.map((p) => (p.st === 2 ? 2 : 0)), chests: OG.chests.filter((c) => c.open).map((c) => c.id), chestT: OG.chests.reduce((m, c) => { if (c.open) m[c.id] = c.at || Date.now(); return m; }, {}), rafts: G.visited.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), ex: OG.extras.dump(), lodge: OG.lodge.dump(), shore: OG.shore.dump(), eg: OG.eggs.dump(), mv: OG.moves.dump(), st: OG.struct.dump(), fm: OG.family.dump() })); } catch (_) {} }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up, home: G.home, pile: G.pile, pups: G.pups.map((p) => (p.st === 2 ? 2 : 0)), chests: OG.chests.filter((c) => c.open).map((c) => c.id), chestT: OG.chests.reduce((m, c) => { if (c.open) m[c.id] = c.at || OG.playMs; return m; }, {}), rafts: G.visited.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), ex: OG.extras.dump(), lodge: OG.lodge.dump(), shore: OG.shore.dump(), eg: OG.eggs.dump(), mv: OG.moves.dump(), st: OG.struct.dump(), fm: OG.family.dump(), pm: Math.round(OG.playMs) })); } catch (_) {} }
   const toast = (s) => { G.toast = s; G.toastT = 2.6; };
 
   const MAXV = 62, BOOST = 1.7, BREATH_SECS = 32;
@@ -453,7 +454,8 @@
   }
 
   // ---------- big air bubbles (breathe!) and treasure chests ----------
-  OG.CHEST_RESET_MS = 60 * 60 * 1000;   // chests refill an hour after you opened them
+  OG.CHEST_RESET_MS = 30 * 60 * 1000;   // chests refill after 30 minutes of actual play (time away does not count)
+  OG.playMs = OG.playMs || 0;
   const airState = OG.airs.map(() => ({ alive: true, respawn: 0, pop: 0 }));
   function updateAirChests(dt, playing) {
     const o = otter, inp = OG.input;
@@ -469,13 +471,13 @@
         for (let k = 0; k < 6; k++) addBubble(a.x + (Math.random() - 0.5) * 8, a.y + (Math.random() - 0.5) * 6, 0.5 + Math.random() * 0.8, 16 + Math.random() * 10);
       }
     });
-    let refilled = false; const nowMs = Date.now();
+    let refilled = false; const nowMs = OG.playMs;
     for (const c of OG.chests) if (c.open && c.at && nowMs - c.at > OG.CHEST_RESET_MS) { c.open = false; c.at = 0; refilled = true; }
     if (refilled) { save(); if (playing) toast('Treasure chests have refilled!'); }
     for (const c of OG.chests) {
       if (c.open || !playing) continue;
       if (Math.abs(o.x - c.x) < 12 && Math.abs(o.y - (c.y - 4)) < 13) {
-        c.open = true; c.at = Date.now(); G.shells += Math.round(c.v * (1 + 0.25 * (G.up.sense - 1))); save();
+        c.open = true; c.at = OG.playMs; G.shells += Math.round(c.v * (1 + 0.25 * (G.up.sense - 1))); save();
         OG.audio.chest(); inp.rumble(0.3, 0.6, 200);
         floater('+' + c.v, c.x, c.y - 20, '#ffe28a', 9); spark(c.x, c.y - 6, 26, '#ffe070', 34);
         G.banner = { name: 'Treasure!', sub: '+' + c.v + ' shells' }; G.bannerT = 3; G.bannerAt = G.t;
@@ -635,7 +637,7 @@
     const inp = OG.input;
     inp.update();
     G.device = inp.device;
-    if (G.state === 'pause' || G.state === 'help' || G.state === 'shop') OG.audio.update(otter.x, otter.y, dt, false, 0, false);
+    if (G.state === 'pause' || G.state === 'help' || G.state === 'legend' || G.state === 'shop') OG.audio.update(otter.x, otter.y, dt, false, 0, false);
     if (inp.fsPressed) toggleFs();
     if (inp.mutePressed) toast(OG.audio.toggleMusic() ? 'Music on' : 'Music off');
     if (inp.padEvent) {
@@ -667,6 +669,14 @@
     if (inp.helpPressed && G.state !== 'shop') {
       if (G.state === 'help') G.state = G.helpFrom; else { G.helpFrom = G.state; G.state = 'help'; }
       G.toastT = 0; OG.audio.ui(); return;
+    }
+    if (inp.legendPressed && (G.state === 'play' || G.state === 'pause' || G.state === 'legend') && !G.room) {
+      if (G.state === 'legend') G.state = G.helpFrom; else { G.helpFrom = G.state; G.state = 'legend'; }
+      G.toastT = 0; OG.audio.ui(); return;
+    }
+    if (G.state === 'legend') {
+      if (inp.pausePressed || inp.actionPressed || inp.clickPressed || inp.helpPressed || (inp.device === 'pad' && inp.boostPressed)) { G.state = G.helpFrom; OG.audio.ui(); }
+      return;
     }
     if (G.state === 'help') {
       if (inp.pausePressed || inp.actionPressed || inp.clickPressed || (inp.device === 'pad' && inp.boostPressed)) { G.state = G.helpFrom; OG.audio.ui(); }
@@ -704,7 +714,7 @@
       }
     } else if (inp.pausePressed) { G.state = 'pause'; OG.audio.ui(); return; }
 
-    G.t += dt;
+    G.t += dt; if (G.state === 'play' || G.state === 'shop') OG.playMs += dt * 1000;
     OG.lodge.tick(dt, G, xapi); OG.family.tick(dt, G, xapi); OG.eggs.update(dt, otter, G, xapi, G.state === 'play');
     if (G.room || OG.rooms.trans) { OG.rooms.update(dt, inp, G, xapi); tickFx(dt); OG.audio.update(otter.x, otter.y, dt, false, 0, false); return; }
     const o = otter, playing = G.state === 'play';
@@ -1108,6 +1118,7 @@
     if (G.state === 'pause') OG.hud.pause(ctx, G, t);
     if (G.state === 'shop') OG.hud.shop(ctx, G, t);
     if (G.state === 'help') OG.hud.help(ctx, G, t);
+    if (G.state === 'legend') OG.hud.legend(ctx, G, t);
     OG.rooms.overlay(ctx);
     if (G.travel) { const a = Math.sin(Math.PI * clamp(G.travel.t / 0.9, 0, 1)); ctx.fillStyle = 'rgba(225,248,255,' + clamp(a * 1.4, 0, 1) + ')'; ctx.fillRect(0, 0, VW, VH); }
   }
