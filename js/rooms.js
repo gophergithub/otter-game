@@ -45,7 +45,7 @@
       if (tr.t >= 0.3 && !tr.sw) {
         tr.sw = true;
         if (tr.dir === 'in') { G.room = tr.id; P.x = 30; P.y = 140; P.vx = P.vy = 0; P.face = 1; R.nap = null; R.mapOpen = false; if (tr.id === 'lodge') L().refill(api); if (tr.id.indexOf('z:') === 0) OG.zones.begin(tr.id.slice(2)); if (tr.id.indexOf('l:') === 0) { const k = tr.id.slice(2); OG.land.begin(isNaN(+k) ? k : +k); } }
-        else { const id = G.room; G.room = null; R.nap = null; if (id.indexOf('l:') === 0) api.exitLand(OG.land.exitX(id)); else api.exitTo(id.indexOf('z:') === 0 ? OG.zones.exitX(id) : id === 'aqua' ? L().AQX : L().LX); }
+        else { const id = G.room; G.room = null; R.nap = null; if (id.indexOf('l:') === 0) api.exitLand(OG.land.exitX(id), OG.land.exitY(id)); else api.exitTo(id.indexOf('z:') === 0 ? OG.zones.exitX(id) : id === 'aqua' ? L().AQX : L().LX); }
       }
       if (tr.t >= 0.6) R.trans = null;
       return;

@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.26.0';
+  OG.VERSION = '0.26.1';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -503,7 +503,7 @@
     enter: (id) => OG.rooms.enter(id, G, xapi),
     exitTo: (x) => { otter.x = x; otter.y = OG.floorY(x) - 14; otter.vx = otter.vy = 0; trail.length = 0; for (const p of G.follow) { p.x = otter.x; p.y = otter.y; } const c = camTarget(null); cam.x = c.x; cam.y = c.y; G.air = null; G.onLand = false; },
     megaScare: (x, y, R) => { let n = 0; for (const s of sharks) { if (Math.hypot(s.x - x, s.y - y) > R) continue; n++; s.state = 'patrol'; s.cool = 45; s.fleeT = 14; s.tx = Math.abs(s.z0 - x) > Math.abs(s.z1 - x) ? s.z0 + 30 : s.z1 - 30; s.ty = (s.y0 + s.y1) / 2; s.vx = Math.sign(s.tx - s.x) * 90; floater('!', s.x, s.y - 18, '#ffe070', 9); } return n + OG.abyss.scareAll(x, y, R); },
-    exitLand: (x) => { otter.x = x + 2; otter.y = SURF - 6; otter.vx = otter.vy = 0; trail.length = 0; for (const p of G.follow) { p.x = otter.x; p.y = otter.y; } const c = camTarget(null); cam.x = c.x; cam.y = c.y; G.air = null; G.onLand = true; },
+    exitLand: (x, y) => { otter.x = y === undefined ? x + 2 : x; otter.y = y === undefined ? SURF - 6 : y; otter.vx = otter.vy = 0; trail.length = 0; for (const p of G.follow) { p.x = otter.x; p.y = otter.y; } const c = camTarget(null); cam.x = c.x; cam.y = c.y; G.air = null; G.onLand = y === undefined; },
     napDone: () => { G.belly = Math.min(1, G.belly + NAP.belly[G.home.bed - 1]); G.breath = 1; OG.danger.heal(xapi); OG.lodge.onNap(xapi); OG.audio.chime(); },
     takeSnack: () => { if (!G.pouch.length) return -1; const bi = lowestSnack(), ty = G.pouch.splice(bi, 1)[0]; return TYPES[ty].rank; },
     feedPup: (p) => { if (!G.pouch.length) { toast('Bring a snack to feed them!'); OG.audio.miss(); return false; } const bi = lowestSnack(), ty = G.pouch.splice(bi, 1)[0]; p.joy = Math.min(1, p.joy + 0.55 + 0.08 * TYPES[ty].rank); OG.audio.eat(); OG.audio.pup(); floater('\u2665', R_POS().x, R_POS().y - 14, '#ff8fb0', 7); return true; },

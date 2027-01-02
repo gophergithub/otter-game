@@ -89,7 +89,6 @@
     isl.push({ id: i, x, w: 100, h: HT[i], bi: i });
   });
   // v0.25: two special islets sit on top of cave areas (Tide Tunnel and Hidden Cave)
-  isl.push({ id: 7, x: 1540, w: 130, h: 24, bi: 0, wild: 'slide' }, { id: 8, x: 3280, w: 130, h: 26, bi: 1, wild: 'forest' });
   S.islets = isl;
   const hgt = (q, x) => { const u = (x - q.x) / (q.w / 2); if (Math.abs(u) >= 1) return 0; return q.h * Math.min(1, Math.pow(1 - u * u, 0.7) * 1.35); };
   S.topAt = (x) => { for (const q of isl) { if (Math.abs(x - q.x) < q.w / 2) { const h = hgt(q, x); if (h > 2) return SURF - h; } } return null; };

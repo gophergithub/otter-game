@@ -29,15 +29,37 @@
   A.dump = () => ({ t: A.st, s: A.seen, w: OG.wilds.dump() });
   A.load = (d) => { if (!d) return; try { OG.wilds.load(d.w); } catch (_) {} for (const k in (d.t || {})) { const o = {}; for (const i in d.t[k]) if (typeof d.t[k][i] === 'number') o[i] = d.t[k][i]; A.st[k] = o; } A.seen = d.s || {}; };
   A.active = (G) => !!(G.room && G.room.indexOf('l:') === 0);
-  A.exitX = (id) => { const k = id.slice(2), q = isl().find((z) => (z.wild ? z.wild === k : String(z.bi) === k && !z.wild)); return q.x; };
+  // v0.25/0.26: the Slide Mountain and Deep Forest doors stand on top of the rock slabs of the Tide Tunnel and Hidden Cave
+  const WILD = [{ id: 'slide', cave: 0, name: 'Slide Mountain' }, { id: 'forest', cave: 1, name: 'Deep Forest' }];
+  const doorOf = (w) => {
+    if (w.x !== undefined) return w;
+    const c = OG.caves[w.cave]; let bx = (c.x0 + c.x1) / 2, by = 1e9;
+    for (let x = c.x0 + 6; x <= c.x1 - 6; x += 2) { const y = OG.slabTop(x); if (y !== null && y >= SURF + 6 && y < by) { by = y; bx = x; } }
+    if (by > 1e8) { bx = c.x0 + 20; by = SURF + 10; }
+    w.x = bx; w.y = by; return w;
+  };
+  A.doors = () => WILD.map(doorOf);
+  A.exitX = (id) => { const k = id.slice(2), w = WILD.find((z) => z.id === k); return w ? doorOf(w).x : isl().find((z) => String(z.bi) === k).x; };
+  A.exitY = (id) => { const w = WILD.find((z) => z.id === id.slice(2)); return w ? doorOf(w).y - 9 : undefined; };
 
   // ---------- the path on the islet ----------
   A.nearest = function (o, G) {
+    for (const w of A.doors()) if (Math.abs(o.x - w.x) < 20 && Math.abs(o.y - (w.y - 8)) < 26) return { kind: 'lodge', what: 'enter-land', bi: w.id, x: w.x, y: w.y - 24 };
     if (!G.onLand) return null;
     for (const q of isl()) if (Math.abs(o.x - (q.x + 2)) < 16) return { kind: 'lodge', what: 'enter-land', bi: q.wild || q.bi, x: q.x + 2, y: SURF - q.h - 20 };
     return null;
   };
   A.draw = function (ctx, cam, t, G) {
+    for (const w of A.doors()) {
+      const sx = w.x - cam.x; if (sx < -40 || sx > VW + 40) continue;
+      const sy = w.y - cam.y; ctx.save(); ctx.translate(sx, sy);
+      ctx.strokeStyle = '#6a4a28'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-9, 2); ctx.lineTo(-9, -16); ctx.moveTo(9, 2); ctx.lineTo(9, -16); ctx.stroke();
+      ctx.fillStyle = w.id === 'slide' ? '#cfeaff' : '#2f7a44'; ctx.strokeStyle = '#4a3218'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.roundRect(-11, -26, 22, 12, 3); ctx.fill(); ctx.stroke();
+      if (w.id === 'slide') { ctx.fillStyle = '#9fb4c8'; ctx.beginPath(); ctx.moveTo(-7, -15); ctx.lineTo(0, -24); ctx.lineTo(7, -15); ctx.fill(); ctx.strokeStyle = '#2aa0ff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, -23); ctx.quadraticCurveTo(-5, -20, 1, -18); ctx.quadraticCurveTo(5, -16.5, -2, -15); ctx.stroke(); }
+      else { ctx.fillStyle = '#0f3a22'; for (const dx of [-5, 4]) { ctx.beginPath(); ctx.moveTo(dx - 4, -15); ctx.lineTo(dx, -24); ctx.lineTo(dx + 4, -15); ctx.fill(); } }
+      if (!A.seen[w.id]) { const b = Math.sin(t * 3) * 1.2; ctx.fillStyle = 'rgba(255,245,170,0.95)'; ctx.beginPath(); ctx.arc(0, -34 + b, 3.6, 0, TAU); ctx.fill(); H().text(ctx, '!', 0, -33.8 + b, 5.4, '#a06a10', 'center'); }
+      ctx.restore();
+    }
     for (const q of isl()) {
       const sx = q.x + 2 - cam.x; if (sx < -30 || sx > VW + 30) continue;
       const by = SURF - cam.y - q.h + 1;

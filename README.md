@@ -208,3 +208,6 @@ A new islet with a snowy peak sits on top of the Tide Tunnel cave, near the star
 
 ## v0.26 - Deep Forest (above the Hidden Cave)
 A second new islet with dark pines sits on top of the Hidden Cave. The Deep Forest is a top-down, Zelda-style adventure: pull the Forest Sword from the old stump, slash with A, roll with Boost (you cannot be hit mid-roll) and leave with X. Foxes chase, boars telegraph a charge and get dizzy if they hit a tree, wolves crouch and lunge. Clear each camp (Fox Hollow, Boar Bend, Wolf Rock) for a chest of shells and existing materials (Timber, Moss, Amber, Stone, Pearl, Plank), then face the Alpha Wolf in his den for Pearl, Ice and Stone and the Wolf Fang (your sword hits twice as hard). Bushes can be cut for shells and berries, berries heal. Camps are quiet for 12-20 minutes of play after you open their chest, and being knocked out just sends you back to the forest edge.
+
+## v0.26.1 - Doors on the caves
+The separate islets are gone. The Slide Mountain and Deep Forest doors now stand on top of the Tide Tunnel and Hidden Cave rock, so you swim up to the sign and press A.
