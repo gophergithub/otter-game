@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.22.0';
+  OG.VERSION = '0.23.0';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -39,7 +39,7 @@
   const G = {
     state: 'title', t: 0, belly: 0.7, breath: 1, shells: 0, pouch: [], cap: 3,
     fullFlash: 0, hintT: 0, toast: '', toastT: 0, lowT: 0, device: 'kb', sparkT: 0,
-    up: { breath: 1, speed: 1, pouch: 1, crack: 1, net: 1, fur: 1, lungs: 1, nose: 1, toss: 1, sprint: 1, echo: 1, reso: 1, pumpm: 1, rock: 1, pfur: 1, sense: 1 }, visited: [true, false, false, false, false, false, false], travel: null, pages: ['swim', 'food', 'go'], sel: 0, throwCD: 0, page: 0, nap: null, pile: 0, pileT: 0, homeHinted: false, rows: [], throwLabel: 'Throw snack', home: { bed: 1, care: 1, raft: 1 }, airHinted: false, crabHinted: false, chestN: 0, navPrev: 0, shopFlash: 0, shopRow: -1, shopMsg: '', shopMsgT: 0,
+    up: { breath: 1, speed: 1, pouch: 1, crack: 1, net: 1, fur: 1, lungs: 1, nose: 1, toss: 1, sprint: 1, echo: 1, reso: 1, gourmet: 1, torpedo: 1, aegis: 1, showboat: 1, salvage: 1, pumpm: 1, rock: 1, pfur: 1, sense: 1 }, visited: [true, false, false, false, false, false, false], travel: null, pages: ['swim', 'food', 'go'], sel: 0, throwCD: 0, page: 0, nap: null, pile: 0, pileT: 0, homeHinted: false, rows: [], throwLabel: 'Throw snack', home: { bed: 1, care: 1, raft: 1 }, airHinted: false, crabHinted: false, chestN: 0, navPrev: 0, shopFlash: 0, shopRow: -1, shopMsg: '', shopMsgT: 0,
     banner: null, bannerT: 0, bannerAt: -99, biomeId: null, limitT: 0, helpFrom: 'play', nearRaft: false, actLabel: 'Crack shell', actDim: false, shopHinted: false,
   };
 
@@ -61,6 +61,13 @@
     { id: 'pumpm', tab: 'mastery', name: 'Pump Muscles', max: 4, cost: [70, 160, 340], req: { id: 'lungs', lvl: 3, name: 'Big Lungs' }, desc: ['Super launches go higher', 'Even higher!', 'Launch like a rocket!'] },
     { id: 'rock', tab: 'mastery', name: 'Rock Paws', max: 4, cost: [80, 180, 380], req: { id: 'crack', lvl: 3, name: 'Lucky Paws' }, desc: ['A wider chisel zone', 'Wider zone and fewer taps needed', 'Crystals practically fall off!'] },
     { id: 'pfur', tab: 'mastery', name: 'Pressure Fur', max: 4, cost: [150, 400, 800], req: { id: 'breath', lvl: 6, name: 'Deep Breath' }, desc: ['Less deep-sea pressure on your lungs', 'Much less pressure', 'The abyss feels almost light'] },
+    // expert: the deepest tech, gated behind Mastery levels
+    { id: 'reso', tab: 'expert', name: 'Resonance', max: 4, cost: [110, 260, 520], req: { id: 'echo', lvl: 3, name: 'Echo Tuning' }, desc: ['Mega Ping recharges faster and booms farther', 'Mega Ping again faster and farther', 'A mighty roar! Predators flee from miles away'] },
+    { id: 'gourmet', tab: 'expert', name: 'Gourmet Tongue', max: 4, cost: [100, 240, 480], req: { id: 'net', lvl: 3, name: 'Crab Net' }, desc: ['Snacks fill your belly 15% more', 'Snacks fill 30% more', 'Every bite is a feast! 45% more'] },
+    { id: 'torpedo', tab: 'expert', name: 'Torpedo Tail', max: 4, cost: [120, 280, 560], req: { id: 'sprint', lvl: 3, name: 'Sprint Tail' }, desc: ['Dashes go farther and shrug off hits longer', 'Even farther, even safer', 'Nothing can touch you mid-dash!'] },
+    { id: 'aegis', tab: 'expert', name: 'Bubble Aegis', max: 4, cost: [110, 250, 500], req: { id: 'sprint', lvl: 2, name: 'Sprint Tail' }, desc: ['Bubble shield lasts longer and recharges faster', 'Longer and faster still', 'An almost permanent bubble!'] },
+    { id: 'showboat', tab: 'expert', name: 'Showboat', max: 4, cost: [100, 240, 480], req: { id: 'pumpm', lvl: 3, name: 'Pump Muscles' }, desc: ['Air tricks earn 15% more Style', '30% more Style', 'The crowd goes wild! 45% more Style'] },
+    { id: 'salvage', tab: 'expert', name: 'Salvage Paws', max: 4, cost: [110, 260, 520], req: { id: 'rock', lvl: 3, name: 'Rock Paws' }, desc: ['A chance of an extra crystal from veins', 'A better chance of extras', 'Veins often crumble into extras!'] },
     { id: 'sense', tab: 'mastery', name: 'Treasure Sense', max: 4, cost: [90, 220, 500], req: { id: 'pouch', lvl: 3, name: 'Big Pouch' }, desc: ['Chests hold more shells, leaps pay more', 'Even richer chests', 'Treasure finds you!'] },
   ];
   // v0.16: upgrades cost a good deal more the higher you climb (the deep Breath levels were already steep)
@@ -204,7 +211,7 @@
   function finishItem() {
     const c = crack, def = TYPES[c.type], p = shellPos();
     G.pouch.shift();
-    G.belly = Math.min(1, G.belly + def.food);
+    G.belly = Math.min(1, G.belly + def.food * (1 + 0.15 * (G.up.gourmet - 1)));
     const gain = 1 + c.perfects + def.bonus;
     G.shells += gain; save();
     c.doneT = 1.0; c.showMeat = true;
@@ -529,9 +536,12 @@
     rock: [{ stone: 3 }, { stone: 5, ice: 3 }, { void: 3, ice: 5 }], pfur: [{ ice: 5, pearl: 4 }, { void: 4, ice: 6 }, { void: 8, pearl: 8 }], sense: [{ wood: 4, kelp: 4 }, { plank: 5, pearl: 4 }, { void: 4, plank: 8 }], speed: [null, { kelp: 4, coral: 3 }, { plank: 5, ice: 3 }],
     lungs: [{ kelp: 3 }, { coral: 4, plank: 3 }, { pearl: 4, ice: 4 }], fur: [{ kelp: 3 }, { ice: 3 }, { ice: 6, stone: 3 }],
     pouch: [{ wood: 3 }, { kelp: 4 }, { coral: 4, plank: 2 }], crack: [{ wood: 3 }, { coral: 3 }, { stone: 4 }], net: [{ coral: 2 }, { plank: 3 }, { stone: 3, pearl: 2 }],
+    reso: [{ pearl: 5, stone: 3 }, { pearl: 6, ice: 5, void: 2 }, { void: 6, pearl: 10 }], gourmet: [{ coral: 4, kelp: 4 }, { plank: 5, pearl: 3 }, { void: 3, ice: 6 }],
+    torpedo: [{ plank: 4, coral: 4 }, { stone: 5, ice: 4 }, { void: 4, stone: 8 }], aegis: [{ pearl: 3, kelp: 5 }, { pearl: 5, stone: 4 }, { void: 3, ice: 6 }],
+    showboat: [{ coral: 5, plank: 3 }, { pearl: 4, stone: 4 }, { void: 3, pearl: 8 }], salvage: [{ stone: 4, wood: 4 }, { stone: 6, ice: 4 }, { void: 4, stone: 8 }],
     nose: [{ pearl: 2 }, { pearl: 3, coral: 2 }, { pearl: 5, ice: 3 }], toss: [{ wood: 2, kelp: 2 }, { plank: 3 }, { ice: 4 }],
   };
-  const TABS = { mastery: 'Mastery', swim: 'Swim', food: 'Food', home: 'Home', go: 'Travel', build: 'Lodge', craft: 'Craft', family: 'Family', style: 'Style' };
+  const TABS = { mastery: 'Mastery', expert: 'Expert', swim: 'Swim', food: 'Food', home: 'Home', go: 'Travel', build: 'Lodge', craft: 'Craft', family: 'Family', style: 'Style' };
   OG.TABS = TABS;
   function buildRows() {
     const rs = [], lockOf = (u) => (u.req && G.up[u.req.id] < u.req.lvl ? u.req : null);
@@ -540,10 +550,10 @@
       const um = u && UPMATS[id] && lvl < max ? UPMATS[id][lvl - 1] : null;
       return { id, name, lvl, max, mats: um ? OG.lodge.matRows(um) : [], um, cost: lvl >= max ? 0 : costArr[lvl - 1], desc: lk ? 'Needs ' + lk.name + ' level ' + lk.lvl : lvl >= max ? 'All done!' : descArr[lvl - 1], locked: !!lk };
     };
-    G.pages = G.lodgeMenu ? ['build', 'craft'].concat(OG.family.married() ? ['family'] : [], ['style']) : G.raftIdx === 0 ? ['swim', 'food', 'mastery', 'home', 'build', 'craft'].concat(OG.family.married() ? ['family'] : [], ['style', 'go']) : ['swim', 'food', 'mastery', 'go'];
+    G.pages = G.lodgeMenu ? ['build', 'craft'].concat(OG.family.married() ? ['family'] : [], ['style']) : G.raftIdx === 0 ? ['swim', 'food', 'mastery', 'expert', 'home', 'build', 'craft'].concat(OG.family.married() ? ['family'] : [], ['style', 'go']) : ['swim', 'food', 'mastery', 'expert', 'go'];
     if (G.page >= G.pages.length || G.page < 0) G.page = 0;
     const pg = G.pages[G.page];
-    if (pg === 'swim' || pg === 'food' || pg === 'mastery') UPS.filter((u) => u.tab === pg).forEach((u) => rs.push(row(u.id, u.name, G.up[u.id], u.max, u.cost, u.desc, u)));
+    if (pg === 'swim' || pg === 'food' || pg === 'mastery' || pg === 'expert') UPS.filter((u) => u.tab === pg).forEach((u) => rs.push(row(u.id, u.name, G.up[u.id], u.max, u.cost, u.desc, u)));
     else if (pg === 'build') OG.lodge.rows(G).forEach((r) => rs.push(r));
     else if (pg === 'craft') OG.lodge.rows(G, 'craft').forEach((r) => rs.push(r));
     else if (pg === 'family') OG.lodge.rows(G, 'fam').forEach((r) => rs.push(r));

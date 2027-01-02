@@ -38,7 +38,7 @@
   };
   M.dump = () => ({ s: M.style, d: Object.keys(M.decor), b: M.best, n: M.nTricks, mg: Math.round(M.megaAt) });
   M.load = (d) => { if (!d) return; M.style = clamp(Math.round(+d.s || 0), 0, 99999); M.decor = {}; (d.d || []).forEach((k) => { if (DECOR.some((q) => q.id === k)) M.decor[k] = 1; }); M.best = +d.b || 0; M.nTricks = +d.n || 0; M.megaAt = typeof d.mg === 'number' ? Math.min(d.mg, OG.playMs || 0) : -1e12; };
-  M.styleMul = () => 1 + (M.has('banner') ? 0.2 : 0) + (OG.zones && OG.zones.perk('reef') ? 0.25 : 0);
+  M.styleMul = () => 1 + (M.has('banner') ? 0.2 : 0) + (OG.zones && OG.zones.perk('reef') ? 0.25 : 0) + 0.15 * lv('showboat');
   const lv = (k) => (M.upg && M.upg[k] ? M.upg[k] - 1 : 0);
   // v0.21: hold the sonar button to charge it. A full charge is the Mega Ping: it scares predators far away, but only once in a long while.
   M.sch = 0; M.megaAt = -1e12;
@@ -137,13 +137,13 @@
     // ---- dash / shield / sonar on the new buttons ----
     if (dashP && M.cd.dash <= 0 && inp.moveStrength + 0.0 >= 0 && o.y > SURF + 2) {
       const mx = inp.x, my = inp.y, m = Math.hypot(mx, my), dx = m > 0.2 ? mx / m : o.face, dy = m > 0.2 ? my / m : 0;
-      M.dashT = 0.3 + 0.03 * lv('sprint'); M.dvx = dx * 230 * (1 + 0.1 * lv('sprint')); M.dvy = dy * 230 * (1 + 0.1 * lv('sprint')); M.cd.dash = dashCD();
-      if (OG.danger) OG.danger.imm = Math.max(OG.danger.imm || 0, 0.4);
+      M.dashT = 0.3 + 0.03 * lv('sprint') + 0.03 * lv('torpedo'); M.dvx = dx * 230 * (1 + 0.1 * lv('sprint') + 0.07 * lv('torpedo')); M.dvy = dy * 230 * (1 + 0.1 * lv('sprint') + 0.07 * lv('torpedo')); M.cd.dash = dashCD();
+      if (OG.danger) OG.danger.imm = Math.max(OG.danger.imm || 0, 0.4 + 0.2 * lv('torpedo'));
       api.sfx('dash'); api.spark(o.x, o.y, 10, '#cfefff', 28); for (let k = 0; k < 4; k++) api.bubble(o.x - dx * 6 * k, o.y - dy * 6 * k);
       api.rumble(0.2, 0.3, 80);
     }
     if (shieldP && M.cd.shield <= 0 && M.shieldT <= 0) {
-      M.shieldT = 5; M.cd.shield = 9; api.sfx('shield'); api.toast('Bubble shield up!');
+      M.shieldT = 5 + 1.3 * lv('aegis'); M.cd.shield = 9 - 1.1 * lv('aegis'); api.sfx('shield'); api.toast('Bubble shield up!');
       if (o.y > SURF + 6) G.breath = Math.max(0.05, G.breath - 0.08);
     }
     // sonar: tap = quick ping, hold = charge (longer reach), full charge = Mega Ping if it has recharged

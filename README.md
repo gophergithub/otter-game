@@ -190,3 +190,12 @@ Each zone keeper has three quests (press left/right in the zone lobby to read th
 - **Captain's Spyglass** (Captain's Vault): sonar finds treasure chests twice as far.
 - **Rune Lantern** (Glyph Chamber): your glow reaches much farther.
 - **Ice Pick** (Ice Hut): chiselled veins give +1 material.
+
+## v0.23 - Expert tech tab
+A new **Expert** page at the Home Raft holds the deepest upgrades, each gated behind Mastery levels:
+- **Resonance** (needs Echo Tuning 3): Mega Ping recharges 12% faster and reaches 120 farther per level.
+- **Gourmet Tongue** (Crab Net 3): snacks fill the belly 15% more per level.
+- **Torpedo Tail** (Sprint Tail 3): longer, faster dashes with more protection.
+- **Bubble Aegis** (Sprint Tail 2): bubble shield lasts longer and recharges faster.
+- **Showboat** (Pump Muscles 3): air tricks earn 15% more Style per level.
+- **Salvage Paws** (Rock Paws 3): veins sometimes give an extra crystal.

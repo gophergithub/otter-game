@@ -165,7 +165,7 @@
         c.hits++; c.n.crack = c.hits / c.need; c.spd += 0.09; c.zone = 0.05 + Math.random() * (0.9 - c.zw);
         api.sfx('clink'); api.spark(c.n.x, c.n.y - 4, 8, VCOL[c.n.mat] || '#fff', 34); api.floater(c.hits + '/' + c.need, c.n.x, c.n.y - 22, '#fff4c0', 6);
         if (c.hits >= c.need) {
-          const add = Math.min(c.n.n + (c.miss === 0 ? 1 : 0) + (L.lv.shop >= 4 ? 1 : 0) + (OG.zones.tool('icepick') ? 1 : 0), CAP - L.mats[c.n.mat]);
+          const add = Math.min(c.n.n + (c.miss === 0 ? 1 : 0) + (L.lv.shop >= 4 ? 1 : 0) + (OG.zones.tool('icepick') ? 1 : 0) + (Math.random() < 0.22 * (G.up.salvage - 1) ? 1 : 0), CAP - L.mats[c.n.mat]);
           if (add > 0) { L.mats[c.n.mat] += add; api.floater('+' + add + ' ' + MATS.find((m) => m.id === c.n.mat).name, c.n.x, c.n.y - 16, '#fff4c0', 6.4); }
           else api.toast('That bag is full!');
           c.n.taken = true; c.n.at = OG.playMs || 1; c.n.crack = 0; api.sfx('perfect'); api.spark(c.n.x, c.n.y - 6, 26, '#ffffff', 50);
