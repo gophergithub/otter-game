@@ -39,7 +39,9 @@
   M.dump = () => ({ s: M.style, d: Object.keys(M.decor), b: M.best, n: M.nTricks });
   M.load = (d) => { if (!d) return; M.style = clamp(Math.round(+d.s || 0), 0, 99999); M.decor = {}; (d.d || []).forEach((k) => { if (DECOR.some((q) => q.id === k)) M.decor[k] = 1; }); M.best = +d.b || 0; M.nTricks = +d.n || 0; };
   M.styleMul = () => 1 + (M.has('banner') ? 0.2 : 0);
-  const dashCD = () => (M.has('streamers') ? 1.3 : 2.4), sonarCD = () => (M.has('chandelier') ? 2.6 : 5), markT = () => (M.has('chandelier') ? 10 : 6);
+  const lv = (k) => (M.upg ? M.upg[k] - 1 : 0);
+  const dashCD = () => (M.has('streamers') ? 1.3 : 2.4) * (1 - 0.13 * lv('sprint')), sonarCD = () => (M.has('chandelier') ? 2.6 : 5) * (1 - 0.1 * lv('echo')), markT = () => (M.has('chandelier') ? 10 : 6) + 1.5 * lv('echo');
+  const sonarR = () => 190 + 35 * lv('echo');
 
   // ---------- air tricks ----------
   const TRICKS = {
@@ -78,6 +80,7 @@
 
   M.update = function (dt, o, G, inp, api, ctl) {
     // ctl: { playing, free } free = nothing else is using the otter (cracking, napping, chiselling)
+    M.upg = G.up;
     for (const k in M.cd) if (M.cd[k] > 0) M.cd[k] -= dt;
     if (M.shieldT > 0) M.shieldT -= dt;
     if (M.son) { M.son.t += dt; if (M.son.t > 0.9) M.son = null; }
@@ -128,7 +131,7 @@
     // ---- dash / shield / sonar on the new buttons ----
     if (dashP && M.cd.dash <= 0 && inp.moveStrength + 0.0 >= 0 && o.y > SURF + 2) {
       const mx = inp.x, my = inp.y, m = Math.hypot(mx, my), dx = m > 0.2 ? mx / m : o.face, dy = m > 0.2 ? my / m : 0;
-      M.dashT = 0.3; M.dvx = dx * 230; M.dvy = dy * 230; M.cd.dash = dashCD();
+      M.dashT = 0.3 + 0.03 * lv('sprint'); M.dvx = dx * 230 * (1 + 0.1 * lv('sprint')); M.dvy = dy * 230 * (1 + 0.1 * lv('sprint')); M.cd.dash = dashCD();
       if (OG.danger) OG.danger.imm = Math.max(OG.danger.imm || 0, 0.4);
       api.sfx('dash'); api.spark(o.x, o.y, 10, '#cfefff', 28); for (let k = 0; k < 4; k++) api.bubble(o.x - dx * 6 * k, o.y - dy * 6 * k);
       api.rumble(0.2, 0.3, 80);
@@ -152,7 +155,7 @@
 
   // leaving the water at the surface: launch speed depends on how fast you pumped
   M.launch = function (o) {
-    const v = Math.max(-340, Math.min(-(168 + 17 * M.pump), o.vy * 1.4));
+    const pm = 1 + 0.07 * lv('pumpm'), v = Math.max(-340 * pm, Math.min(-(168 + 17 * M.pump) * pm, o.vy * 1.4));
     const big = M.pump >= 4; M.pump = 0; M.bank = 0; M.done = []; M.tr = null; M.q = null; M.combo = 0; M.rot = M.roll = 0;
     rings.forEach((r) => { r.hit = false; });
     return { v, big };
@@ -182,7 +185,7 @@
   // ---------- sonar ----------
   function ping(o, G, api) {
     M.cd.sonar = sonarCD(); M.son = { x: o.x, y: o.y, t: 0 };
-    const out = [], R = 190, add = (x, y, c, big) => { const d = Math.hypot(x - o.x, y - o.y); if (d < R) out.push({ x, y, c, big, d }); };
+    const out = [], R = sonarR(), add = (x, y, c, big) => { const d = Math.hypot(x - o.x, y - o.y); if (d < R) out.push({ x, y, c, big, d }); };
     for (const it of OG.items || []) if (it.alive) add(it.x, it.y, '#fff1a0');
     for (const c of OG.chests) if (!c.open) add(c.x, c.y - 4, '#ffe070', true);
     for (const n of OG.lodge.nodes) if (!n.taken) add(n.x, n.y, n.vein ? '#ff9ad0' : '#a0ffd0', !!n.vein);
@@ -197,13 +200,13 @@
   M.draw = function (ctx, cam, t, G, o) {
     // launchpad bubbles are drawn from drawWorld; here: sonar wave, marks, rings, shield, pump meter
     if (M.son) {
-      const r = (M.son.t / 0.9) * 190, a = Math.max(0, 1 - M.son.t / 0.9);
+      const r = (M.son.t / 0.9) * sonarR(), a = Math.max(0, 1 - M.son.t / 0.9);
       ctx.strokeStyle = 'rgba(150,240,255,' + (0.7 * a) + ')'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(M.son.x - cam.x, M.son.y - cam.y, r, 0, TAU); ctx.stroke();
       ctx.strokeStyle = 'rgba(150,240,255,' + (0.3 * a) + ')'; ctx.beginPath(); ctx.arc(M.son.x - cam.x, M.son.y - cam.y, r * 0.8, 0, TAU); ctx.stroke();
     }
     for (const m of M.marks) {
       if (m.life <= 0) continue;
-      if (M.son && Math.hypot(m.x - M.son.x, m.y - M.son.y) > (M.son.t / 0.9) * 190) continue;
+      if (M.son && Math.hypot(m.x - M.son.x, m.y - M.son.y) > (M.son.t / 0.9) * sonarR()) continue;
       const sx = m.x - cam.x, sy = m.y - cam.y, a = Math.min(1, m.life / 1.2), pr = (t * 2.2 + m.x) % 1;
       ctx.strokeStyle = m.c; ctx.globalAlpha = a * (1 - pr); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(sx, sy, 2 + pr * (m.big ? 9 : 6), 0, TAU); ctx.stroke();
       ctx.globalAlpha = a; ctx.fillStyle = m.c; ctx.beginPath(); ctx.arc(sx, sy, m.big ? 2 : 1.3, 0, TAU); ctx.fill();

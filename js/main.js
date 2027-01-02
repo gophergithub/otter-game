@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.13.0';
+  OG.VERSION = '0.14.0';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -39,14 +39,14 @@
   const G = {
     state: 'title', t: 0, belly: 0.7, breath: 1, shells: 0, pouch: [], cap: 3,
     fullFlash: 0, hintT: 0, toast: '', toastT: 0, lowT: 0, device: 'kb', sparkT: 0,
-    up: { breath: 1, speed: 1, pouch: 1, crack: 1, net: 1, fur: 1, lungs: 1, nose: 1, toss: 1 }, visited: [true, false, false, false, false, false, false], travel: null, pages: ['swim', 'food', 'go'], sel: 0, throwCD: 0, page: 0, nap: null, pile: 0, pileT: 0, homeHinted: false, rows: [], throwLabel: 'Throw snack', home: { bed: 1, care: 1, raft: 1 }, airHinted: false, crabHinted: false, chestN: 0, navPrev: 0, shopFlash: 0, shopRow: -1, shopMsg: '', shopMsgT: 0,
+    up: { breath: 1, speed: 1, pouch: 1, crack: 1, net: 1, fur: 1, lungs: 1, nose: 1, toss: 1, sprint: 1, echo: 1, pumpm: 1, rock: 1, pfur: 1, sense: 1 }, visited: [true, false, false, false, false, false, false], travel: null, pages: ['swim', 'food', 'go'], sel: 0, throwCD: 0, page: 0, nap: null, pile: 0, pileT: 0, homeHinted: false, rows: [], throwLabel: 'Throw snack', home: { bed: 1, care: 1, raft: 1 }, airHinted: false, crabHinted: false, chestN: 0, navPrev: 0, shopFlash: 0, shopRow: -1, shopMsg: '', shopMsgT: 0,
     banner: null, bannerT: 0, bannerAt: -99, biomeId: null, limitT: 0, helpFrom: 'play', nearRaft: false, actLabel: 'Crack shell', actDim: false, shopHinted: false,
   };
 
   // ---------- upgrades (bought at the raft) ----------
   // the upgrade tree: two pages (Swim and Food). Some upgrades need another one first (req).
   const UPS = [
-    { id: 'breath', tab: 'swim', name: 'Deep Breath', max: 5, cost: [12, 30, 62, 115], desc: ['Dive into the Kelp Forest', 'Dive into the Coral Reef', 'Dive into Shipwreck Bay', 'Dive into the deepest trenches'] },
+    { id: 'breath', tab: 'swim', name: 'Deep Breath', max: 8, cost: [12, 30, 62, 115, 420, 1000, 1800], desc: ['Dive into the Kelp Forest', 'Dive into the Coral Reef', 'Dive into Shipwreck Bay', 'Dive into the deepest trenches', 'Dive into Abyss I. It is dark and heavy', 'Dive into Abyss II. Void crystals wait below', 'Dive into Abyss III, the bottom of the sea'] },
     { id: 'speed', tab: 'swim', name: 'Fast Paws', max: 4, cost: [10, 24, 50], desc: ['Swim a little faster', 'Swim faster still', 'Zoom!'] },
     { id: 'lungs', tab: 'swim', name: 'Big Lungs', max: 4, cost: [16, 34, 70], req: { id: 'breath', lvl: 2, name: 'Deep Breath' }, desc: ['Hold your breath longer, bubbles give more', 'Even longer!', 'A champion diver!'] },
     { id: 'fur', tab: 'swim', name: 'Thick Fur', max: 4, cost: [18, 38, 75], req: { id: 'breath', lvl: 3, name: 'Deep Breath' }, desc: ['Your belly empties more slowly', 'Cosy and warm', 'Never hungry!'] },
@@ -55,6 +55,13 @@
     { id: 'net', tab: 'food', name: 'Crab Net', max: 4, cost: [12, 28, 54], req: { id: 'crack', lvl: 2, name: 'Lucky Paws' }, desc: ['Easier to catch crabs', 'Crabs spot you later', 'Nothing escapes you!'] },
     { id: 'nose', tab: 'food', name: 'Sharp Nose', max: 4, cost: [16, 34, 66], req: { id: 'pouch', lvl: 2, name: 'Big Pouch' }, desc: ['Sniff out food nearby (arrows at the edge)', 'Smell food from further away', 'You can smell a lobster a mile off!'] },
     { id: 'toss', tab: 'food', name: 'Mighty Toss', max: 4, cost: [14, 30, 58], req: { id: 'speed', lvl: 2, name: 'Fast Paws' }, desc: ['Thrown snacks scare predators for longer', 'Longer and from further away', 'Predators run a long way!'] },
+    // mastery: deeper tech for the tricks and tools you already have
+    { id: 'sprint', tab: 'mastery', name: 'Sprint Tail', max: 4, cost: [60, 140, 300], req: { id: 'speed', lvl: 4, name: 'Fast Paws' }, desc: ['Dash recharges faster and goes farther', 'Even faster dashes', 'A blur in the water!'] },
+    { id: 'echo', tab: 'mastery', name: 'Echo Tuning', max: 4, cost: [50, 120, 260], req: { id: 'nose', lvl: 3, name: 'Sharp Nose' }, desc: ['Sonar reaches farther and lasts longer', 'Sonar sees even more', 'You hear the whole reef!'] },
+    { id: 'pumpm', tab: 'mastery', name: 'Pump Muscles', max: 4, cost: [70, 160, 340], req: { id: 'lungs', lvl: 3, name: 'Big Lungs' }, desc: ['Super launches go higher', 'Even higher!', 'Launch like a rocket!'] },
+    { id: 'rock', tab: 'mastery', name: 'Rock Paws', max: 4, cost: [80, 180, 380], req: { id: 'crack', lvl: 3, name: 'Lucky Paws' }, desc: ['A wider chisel zone', 'Wider zone and fewer taps needed', 'Crystals practically fall off!'] },
+    { id: 'pfur', tab: 'mastery', name: 'Pressure Fur', max: 4, cost: [150, 400, 800], req: { id: 'breath', lvl: 6, name: 'Deep Breath' }, desc: ['Less deep-sea pressure on your lungs', 'Much less pressure', 'The abyss feels almost light'] },
+    { id: 'sense', tab: 'mastery', name: 'Treasure Sense', max: 4, cost: [90, 220, 500], req: { id: 'pouch', lvl: 3, name: 'Big Pouch' }, desc: ['Chests hold more shells, leaps pay more', 'Even richer chests', 'Treasure finds you!'] },
   ];
   OG.UPS = UPS;
   // things you can buy for the Home Raft (shown on the Home page of the raft menu)
@@ -65,7 +72,7 @@
   ];
   const NAP = { dur: [4, 2.6, 1.4], belly: [0.5, 0.8, 1] };
   const PILE_CAP = [4, 8, 12], DIG_SECS = [42, 28, 17];
-  const DEPTH = [0, 180, 280, 380, 520, 700]; // how deep each Breath level lets you dive
+  const DEPTH = [0, 180, 280, 380, 520, 700, 850, 1000, 1150]; // how deep each Breath level lets you dive
   const applyUps = () => { G.cap = 2 + G.up.pouch + (OG.lodge.lv.den >= 3 ? 1 : 0) + (OG.lodge.lv.den >= 4 ? 1 : 0); OG.depthLimit = DEPTH[G.up.breath]; };
   const crackP = () => { const l = G.up.crack - 1; return { dur: 1.25 + 0.15 * l, pw: 2.2 + 0.5 * l, gw: 5.5 + 0.8 * l }; };
   // ---------- baby otters hiding around the sea (st: 0 hiding, 1 following you, 2 safe at the raft) ----------
@@ -83,7 +90,7 @@
     if (!old && sv && typeof sv.pile === 'number') G.pile = clamp(Math.round(sv.pile), 0, 12);
     if (!old && sv && Array.isArray(sv.chests)) sv.chests.forEach((id) => { const c = OG.chests[id]; if (c) { c.open = true; c.at = (sv.chestT && sv.chestT[id]) || Date.now(); } });
     if (!old && sv && Array.isArray(sv.rafts)) sv.rafts.forEach((i) => { if (i >= 0 && i < G.visited.length) G.visited[i] = true; });
-    if (sv && sv.up) for (const k in G.up) if (typeof sv.up[k] === 'number') G.up[k] = clamp(Math.round(sv.up[k]), 1, k === 'breath' ? 5 : 4);
+    if (sv && sv.up) for (const k in G.up) if (typeof sv.up[k] === 'number') G.up[k] = clamp(Math.round(sv.up[k]), 1, k === 'breath' ? 8 : 4);
     try { if (!old && sv && sv.ex) OG.extras.load(sv.ex); } catch (_) {}
     try { if (!old && sv && sv.lodge) OG.lodge.load(sv.lodge); } catch (_) {}
     try { if (!old && sv && sv.shore) OG.shore.load(sv.shore); } catch (_) {}
@@ -98,6 +105,7 @@
   const breathSecs = () => BREATH_SECS + 12 * (G.up.breath - 1) + 9 * (G.up.lungs - 1);
   const NOSE = [0, 90, 150, 230];
   const otter = { x: 330, y: 90, vx: 0, vy: 0, face: 1, anim: 0, tilt: 0, moving: false };
+  OG.otterRef = otter;
   const cam = { x: 0, y: 0 };
   const bubbles = [], parts = [], floaters = [];
   let trailT = 0, breathT = 2;
@@ -462,7 +470,7 @@
     for (const c of OG.chests) {
       if (c.open || !playing) continue;
       if (Math.abs(o.x - c.x) < 12 && Math.abs(o.y - (c.y - 4)) < 13) {
-        c.open = true; c.at = Date.now(); G.shells += c.v; save();
+        c.open = true; c.at = Date.now(); G.shells += Math.round(c.v * (1 + 0.25 * (G.up.sense - 1))); save();
         OG.audio.chest(); inp.rumble(0.3, 0.6, 200);
         floater('+' + c.v, c.x, c.y - 20, '#ffe28a', 9); spark(c.x, c.y - 6, 26, '#ffe070', 34);
         G.banner = { name: 'Treasure!', sub: '+' + c.v + ' shells' }; G.bannerT = 3; G.bannerAt = G.t;
@@ -505,12 +513,14 @@
   const homePupsList = () => G.pups.filter((p) => p.st === 2);
   // rare materials needed for each upgrade step (index = current level - 1)
   const UPMATS = {
-    breath: [null, { coral: 3 }, { plank: 4, pearl: 2 }, { pearl: 5, stone: 3 }], speed: [null, { kelp: 4, coral: 3 }, { plank: 5, ice: 3 }],
+    breath: [null, { coral: 3 }, { plank: 4, pearl: 2 }, { pearl: 5, stone: 3 }, { pearl: 8, stone: 6, ice: 6 }, { void: 6, stone: 10, ice: 8 }, { void: 12, pearl: 12, ice: 10 }],
+    sprint: [{ kelp: 4, coral: 3 }, { plank: 4, pearl: 3 }, { void: 2, ice: 4 }], echo: [{ pearl: 3 }, { pearl: 4, coral: 4 }, { void: 2, pearl: 6 }], pumpm: [{ coral: 3, wood: 3 }, { plank: 4, stone: 3 }, { void: 3, stone: 6 }],
+    rock: [{ stone: 3 }, { stone: 5, ice: 3 }, { void: 3, ice: 5 }], pfur: [{ ice: 5, pearl: 4 }, { void: 4, ice: 6 }, { void: 8, pearl: 8 }], sense: [{ wood: 4, kelp: 4 }, { plank: 5, pearl: 4 }, { void: 4, plank: 8 }], speed: [null, { kelp: 4, coral: 3 }, { plank: 5, ice: 3 }],
     lungs: [{ kelp: 3 }, { coral: 4, plank: 3 }, { pearl: 4, ice: 4 }], fur: [{ kelp: 3 }, { ice: 3 }, { ice: 6, stone: 3 }],
     pouch: [{ wood: 3 }, { kelp: 4 }, { coral: 4, plank: 2 }], crack: [{ wood: 3 }, { coral: 3 }, { stone: 4 }], net: [{ coral: 2 }, { plank: 3 }, { stone: 3, pearl: 2 }],
     nose: [{ pearl: 2 }, { pearl: 3, coral: 2 }, { pearl: 5, ice: 3 }], toss: [{ wood: 2, kelp: 2 }, { plank: 3 }, { ice: 4 }],
   };
-  const TABS = { swim: 'Swim', food: 'Food', home: 'Home', go: 'Travel', build: 'Lodge', style: 'Style' };
+  const TABS = { mastery: 'Mastery', swim: 'Swim', food: 'Food', home: 'Home', go: 'Travel', build: 'Lodge', style: 'Style' };
   OG.TABS = TABS;
   function buildRows() {
     const rs = [], lockOf = (u) => (u.req && G.up[u.req.id] < u.req.lvl ? u.req : null);
@@ -519,10 +529,10 @@
       const um = u && UPMATS[id] && lvl < max ? UPMATS[id][lvl - 1] : null;
       return { id, name, lvl, max, mats: um ? OG.lodge.matRows(um) : [], um, cost: lvl >= max ? 0 : costArr[lvl - 1], desc: lk ? 'Needs ' + lk.name + ' level ' + lk.lvl : lvl >= max ? 'All done!' : descArr[lvl - 1], locked: !!lk };
     };
-    G.pages = G.lodgeMenu ? ['build', 'style'] : G.raftIdx === 0 ? ['swim', 'food', 'home', 'build', 'style', 'go'] : ['swim', 'food', 'go'];
+    G.pages = G.lodgeMenu ? ['build', 'style'] : G.raftIdx === 0 ? ['swim', 'food', 'mastery', 'home', 'build', 'style', 'go'] : ['swim', 'food', 'mastery', 'go'];
     if (G.page >= G.pages.length || G.page < 0) G.page = 0;
     const pg = G.pages[G.page];
-    if (pg === 'swim' || pg === 'food') UPS.filter((u) => u.tab === pg).forEach((u) => rs.push(row(u.id, u.name, G.up[u.id], u.max, u.cost, u.desc, u)));
+    if (pg === 'swim' || pg === 'food' || pg === 'mastery') UPS.filter((u) => u.tab === pg).forEach((u) => rs.push(row(u.id, u.name, G.up[u.id], u.max, u.cost, u.desc, u)));
     else if (pg === 'build') OG.lodge.rows(G).forEach((r) => rs.push(r));
     else if (pg === 'style') OG.moves.rows(G).forEach((r) => rs.push(r));
     else if (pg === 'home') {
@@ -788,6 +798,7 @@
     OG.extras.update(dt, o, G, xapi, playing);
     OG.lodge.update(dt, o, G, xapi, playing);
     OG.danger.update(dt, o, G, xapi, playing);
+    OG.abyss.update(dt, o, G, xapi, playing);
     OG.weather.update(dt, o, G, xapi, playing);
     OG.shore.update(dt, o, G, xapi, playing);
     updateWorldLife(dt, playing);
@@ -809,7 +820,7 @@
 
     // breath and belly
     if (playing) {
-      if (underwater && !G.inLodge) G.breath = Math.max(0, G.breath - (dt / breathSecs()) * OG.danger.breathMul(o.x) * (boost ? 1.8 : 1));
+      if (underwater && !G.inLodge) G.breath = Math.max(0, G.breath - (dt / breathSecs()) * OG.danger.breathMul(o.x) * OG.abyss.pressure(o.y) * (boost ? 1.8 : 1));
       else G.breath = Math.min(1, G.breath + dt * 0.5);
       if (!G.airHinted && G.breath < 0.4 && underwater) { G.airHinted = true; toast('Big air bubbles refill your breath!'); }
       if (G.breath > 0 && G.breath < 0.25) {
@@ -1058,6 +1069,7 @@
     OG.moves.drawWorld(ctx, cam, t, G);
     OG.eggs.draw(ctx, cam, t, G);
     OG.danger.draw(ctx, cam, t, G);
+    OG.abyss.draw(ctx, cam, t, G);
     OG.extras.draw(ctx, cam, t, G);
     drawLife(t);
     drawShots(t);
@@ -1069,6 +1081,7 @@
     OG.art.surface(ctx, cam, t);
     OG.art.caveFront(ctx, cam, t);
     OG.art.front(ctx, cam, t);
+    OG.abyss.front(ctx, cam, t, G, otter);
     OG.weather.front(ctx, cam, t);
     }
     if (G.state !== 'title') OG.hud.draw(ctx, G, t);

@@ -127,3 +127,10 @@ and in `js/main.js` so the iPad Home Screen app picks up new files.
 - **Air tricks:** in the air A = Barrel Roll, X = Double Spin, LB = Backflip, RB = Frontflip, LT = Superman. Mix different tricks for a combo multiplier, fly through the gold rings, and land to bank Style points.
 - **Style decor:** spend Style on the new Style page (raft menu and lodge bench). Each piece shows up in the lodge and gives a perk: more Style, faster dash, faster sonar, shell rewards for big combos, a bubble launchpad beside the raft, and party lights that double pup material finds.
 - The sky now extends high above the waves.
+
+## The Abyss and Mastery (v0.14)
+- **Deep Breath 6, 7 and 8** cost 420, 1000 and 1800 shells plus materials. They open three Abyss shafts under the deepest trenches (Abyss I in Deep Blue, II in the Ruins, III in Frosty Bay). The world is now much taller.
+- **The Abyss** is dark: only your lantern lights the way (Lantern upgrades and the nap buff widen it). Pressure drains your breath faster the deeper you go, anglerfish lunge at you, steam vents blast up from the floor, and there are big treasure chests at the bottom.
+- **Void Crystal** is a new material that only grows in the Abyss. Chisel it, then spend it on Deep Breath 7 and 8 and on the best Mastery upgrades.
+- **Mastery page** (raft menu): Sprint Tail (dash), Echo Tuning (sonar), Pump Muscles (super launch), Rock Paws (chisel), Pressure Fur (less abyss pressure) and Treasure Sense (richer chests). Each needs an older upgrade first.
+- **Three new abyss creatures** for the Aquarium: Anglerfish, Vampire Squid and Ghost Dragonfish. They are very rare and make Void Crystal.

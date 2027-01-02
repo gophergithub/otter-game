@@ -17,7 +17,7 @@
   // one building material per biome, in biome order
   const MATS = [
     { id: 'wood', name: 'Driftwood' }, { id: 'kelp', name: 'Kelp Rope' }, { id: 'coral', name: 'Coral' }, { id: 'plank', name: 'Ship Planks' },
-    { id: 'pearl', name: 'Glow Pearl' }, { id: 'stone', name: 'Temple Stone' }, { id: 'ice', name: 'Ice Crystal' },
+    { id: 'pearl', name: 'Glow Pearl' }, { id: 'stone', name: 'Temple Stone' }, { id: 'ice', name: 'Ice Crystal' }, { id: 'void', name: 'Void Crystal' },
   ];
   L.MATS = MATS;
   L.mats = {}; MATS.forEach((m) => { L.mats[m.id] = 0; });
@@ -65,8 +65,8 @@
 
   // ---------- material nodes: common ones are picked up, rare veins (reef and deeper) have to be chiselled out ----------
   const nodes = [];
-  const VCOL = { coral: '#ff6f9a', plank: '#b9874e', pearl: '#bfe9ff', stone: '#d9cfa0', ice: '#a8e6ff' };
-  const VHITS = [0, 0, 3, 3, 4, 4, 5], VZONE = [0, 0, 0.3, 0.26, 0.22, 0.2, 0.17], VYIELD = [0, 0, 2, 3, 3, 4, 4];
+  const VCOL = { coral: '#ff6f9a', plank: '#b9874e', pearl: '#bfe9ff', stone: '#d9cfa0', ice: '#a8e6ff', void: '#c98cff' };
+  const VHITS = [0, 0, 3, 3, 4, 4, 5, 6], VZONE = [0, 0, 0.3, 0.26, 0.22, 0.2, 0.17, 0.14], VYIELD = [0, 0, 2, 3, 3, 4, 4, 2];
   {
     const r = rngS(601), fy = OG.floorY;
     const flat = (x) => Math.abs(fy(x + 7) - fy(x - 7)) < 8;
@@ -90,7 +90,7 @@
       const bi = B.indexOf(OG.biomeAt(c.x0 + 5));
       for (let k = 0; k < 2; k++) { const x = c.x0 + 90 + k * (c.x1 - c.x0 - 180); if (bi >= 2) vein(bi, x, 1); else plain(bi, x, 2); }
     });
-    OG.TRENCHES.forEach((tr, i) => { const x = tr.c + (i % 2 ? -18 : 18); if (i >= 2) vein(i, x, 2); else plain(i, x, 3); });
+    OG.TRENCHES.forEach((tr, i) => { const x = tr.c + (tr.ab ? (i % 2 ? -84 : 84) : (i % 2 ? -18 : 18)); if (i >= 2) vein(i, x, 2); else plain(i, x, 3); });
     (OG.danger ? OG.danger.volcanoes : []).forEach((v) => { for (const sgn of [-1, 1]) vein(v.bi, v.x + sgn * 52, 1); });   // the best veins sit next to volcanoes
   }
   L.nodes = nodes;
@@ -103,8 +103,8 @@
   L.ch = null;
   L.chiseling = () => !!L.ch;
   L.startChisel = function (n, api, G) {
-    const bi = n.bi, zw = Math.min(0.5, VZONE[bi] * (1 + 0.25 * (L.lv.shop - 1)));
-    L.ch = { n, hits: 0, need: VHITS[bi], pos: 0, dir: 1, spd: 0.8 + 0.08 * bi, zw, zone: 0.2 + Math.random() * (0.8 - zw - 0.2), t: 0, miss: 0, age: 0 };
+    const bi = n.bi, rk = G.up.rock - 1, zw = Math.min(0.5, VZONE[bi] * (1 + 0.25 * (L.lv.shop - 1)) * (1 + 0.2 * rk));
+    L.ch = { n, hits: 0, need: Math.max(2, VHITS[bi] - Math.floor(rk / 1.5)), pos: 0, dir: 1, spd: 0.8 + 0.08 * bi, zw, zone: 0.2 + Math.random() * (0.8 - zw - 0.2), t: 0, miss: 0, age: 0 };
     api.sfx('ui');
   };
   L.chiselTick = function (dt, inp, api, G, o, playing) {
@@ -257,6 +257,10 @@
     } else if (id === 'stone') {
       ctx.fillStyle = '#c9c1a8'; ctx.strokeStyle = '#6f684f'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.roundRect(-4.6, -3.2, 9.2, 6.4, 1); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(-4.6, 0); ctx.lineTo(4.6, 0); ctx.moveTo(-1, -3.2); ctx.lineTo(-1, 0); ctx.moveTo(1.6, 0); ctx.lineTo(1.6, 3.2); ctx.stroke();
+    } else if (id === 'void') {
+      const g = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 6); g.addColorStop(0, 'rgba(230,190,255,0.8)'); g.addColorStop(1, 'rgba(150,60,230,0)'); ctx.fillStyle = g; ctx.fillRect(-6, -6, 12, 12);
+      ctx.fillStyle = '#7a3cc4'; ctx.strokeStyle = '#e6c8ff'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(3.4, -0.6); ctx.lineTo(1.8, 4.4); ctx.lineTo(-1.8, 4.4); ctx.lineTo(-3.4, -0.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.moveTo(0, -4.6); ctx.lineTo(0.4, 3.6); ctx.stroke();
     } else {
       ctx.fillStyle = 'rgba(170,228,255,0.95)'; ctx.strokeStyle = '#eaf9ff'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-3.6, 3.6); ctx.lineTo(-2.4, -1.6); ctx.lineTo(0, -4.8); ctx.lineTo(2.6, -1); ctx.lineTo(3.6, 3.6); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.moveTo(0, -4.4); ctx.lineTo(0.4, 3); ctx.stroke();
@@ -401,7 +405,7 @@
       if (q.taken) continue;
       if (q.vein) {
         const vx = q.x - cam.x; if (vx < -20 || vx > VW + 20) continue;
-        const vy = q.y - cam.y + 6, col = VCOL[q.mat] || '#fff', sc = 1.15 + q.bi * 0.08;
+        const vy = q.y - cam.y + 6, col = VCOL[q.mat] || '#fff', sc = 1.15 + Math.min(q.bi, 6) * 0.08;
         ctx.save(); ctx.translate(vx, vy); ctx.scale(sc, sc);
         ctx.fillStyle = '#3a3f4e'; ctx.strokeStyle = '#1a1e2a'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-11, 2); ctx.quadraticCurveTo(-7, -7, 0, -7); ctx.quadraticCurveTo(8, -7, 11, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; const ga = 0.3 + 0.16 * Math.sin(t * 2.4 + q.ph), gg = ctx.createRadialGradient(0, -8, 0, 0, -8, 20); gg.addColorStop(0, col); gg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = ga; ctx.fillStyle = gg; ctx.fillRect(-20, -28, 40, 40); ctx.restore();
@@ -454,7 +458,7 @@
     const h = OG.hud._h;
     const have = MATS.filter((m) => L.mats[m.id] > 0);
     if (have.length) {
-      const w = 13.2, x0 = VW - 8 - have.length * w;
+      const w = 12.4, x0 = VW - 8 - have.length * w;
       have.forEach((m, i) => { const x = x0 + i * w; matIcon(ctx, m.id, x + 3.6, 53, 0.78); h.text(ctx, String(L.mats[m.id]), x + 7.4, 54, 5.4, '#fff4d0', 'left'); });
     }
     L.chiselHud(ctx, G, t);

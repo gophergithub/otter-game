@@ -24,8 +24,38 @@
     { id: 8, name: 'Temple Seal', bi: 5, p: 16, prod: 5, n: 1, hue: 40, hint: 'among the ruins', sc: 0.9, draw: (c, x, y, d, t) => { c.save(); c.scale(d, 1); F().seal(c, 0, 0, 0.9, t); c.restore(); } },
     { id: 9, name: 'Penguin', bi: 6, p: 13, prod: 6, n: 1, hue: 200, hint: 'on the frozen shore', sc: 0.9, draw: (c, x, y, d, t, ph) => F().penguin(c, 0, 0, d, t, ph) },
     { id: 10, name: 'Narwhal', bi: 6, p: 10, prod: 6, n: 3, hue: 190, hint: 'in the iciest trench', sc: 0.6, draw: (c, x, y, d, t, ph) => F().narwhal(c, 0, 0, d, t, ph) },
+    { id: 11, name: 'Anglerfish', bi: 4, p: 9, prod: 7, n: 1, hue: 280, hint: 'at the bottom of the first abyss', sc: 0.7, draw: (c, x, y, d, t, ph) => angler(c, d, t, ph) },
+    { id: 12, name: 'Vampire Squid', bi: 5, p: 7, prod: 7, n: 1, hue: 340, hint: 'in the second abyss', sc: 0.7, draw: (c, x, y, d, t, ph) => vsquid(c, d, t, ph) },
+    { id: 13, name: 'Ghost Dragonfish', bi: 6, p: 5, prod: 7, n: 2, hue: 190, hint: 'in the deepest abyss', sc: 0.55, draw: (c, x, y, d, t, ph) => dragon(c, d, t, ph) },
   ];
-  SP.forEach((s, i) => { s.hatch = (5 + 2 * i) * MIN; s.grow = (8 + 2.5 * i) * MIN; s.every = (9 + 2 * i) * MIN; });
+  function angler(c, d, t, ph) {
+    c.save(); c.scale(d, 1); c.lineJoin = 'round';
+    c.fillStyle = '#3a2a50'; c.strokeStyle = '#1a1028'; c.lineWidth = 0.6; c.beginPath(); c.ellipse(0, 0, 11, 8, 0, 0, TAU); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(-9, -1); c.lineTo(-17, -6 + Math.sin(t * 5 + ph) * 1.5); c.lineTo(-17, 6 - Math.sin(t * 5 + ph) * 1.5); c.lineTo(-9, 2); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#fff'; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(4 + i * 1.6, 2); c.lineTo(5 + i * 1.6, 5.4); c.lineTo(6 + i * 1.6, 2); c.fill(); }
+    c.fillStyle = '#ffe070'; c.beginPath(); c.arc(5.5, -2.4, 1.8, 0, TAU); c.fill(); c.fillStyle = '#000'; c.beginPath(); c.arc(5.8, -2.4, 0.8, 0, TAU); c.fill();
+    c.strokeStyle = '#6a4c8a'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(2, -7.4); c.quadraticCurveTo(8, -16, 14, -9); c.stroke();
+    c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(14, -9, 0, 14, -9, 9); g.addColorStop(0, 'rgba(255,240,150,0.95)'); g.addColorStop(1, 'rgba(255,220,90,0)'); c.fillStyle = g; c.fillRect(4, -19, 20, 20); c.restore();
+    c.restore();
+  }
+  function vsquid(c, d, t, ph) {
+    c.save(); c.scale(d, 1); c.lineJoin = 'round'; c.lineCap = 'round';
+    c.fillStyle = '#6a1a3a'; c.strokeStyle = '#2a0a18'; c.lineWidth = 0.6; c.beginPath(); c.ellipse(0, -1, 8, 7, 0, 0, TAU); c.fill(); c.stroke();
+    c.strokeStyle = '#8a2a52'; c.lineWidth = 1.5; for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(i * 2, 4); c.quadraticCurveTo(i * 3 + Math.sin(t * 3 + i + ph) * 2.5, 10, i * 2.2 + Math.sin(t * 2 + i) * 3, 15); c.stroke(); }
+    c.fillStyle = '#7fd0ff'; c.beginPath(); c.arc(-2.6, -2, 1.7, 0, TAU); c.arc(2.6, -2, 1.7, 0, TAU); c.fill();
+    c.fillStyle = '#6a1a3a'; c.beginPath(); c.ellipse(-8, -4, 2.2, 3.4, -0.3, 0, TAU); c.ellipse(8, -4, 2.2, 3.4, 0.3, 0, TAU); c.fill();
+    c.restore();
+  }
+  function dragon(c, d, t, ph) {
+    c.save(); c.scale(d, 1); c.lineJoin = 'round'; c.lineCap = 'round';
+    c.strokeStyle = '#1d3a52'; c.lineWidth = 4.6; c.beginPath(); for (let i = 0; i <= 10; i++) { const x = 10 - i * 3.2, y = Math.sin(t * 3 + ph + i * 0.7) * 2.6 * (i / 10 + 0.3); i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+    c.strokeStyle = '#4f8fb8'; c.lineWidth = 2.6; c.beginPath(); for (let i = 0; i <= 10; i++) { const x = 10 - i * 3.2, y = Math.sin(t * 3 + ph + i * 0.7) * 2.6 * (i / 10 + 0.3); i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+    c.fillStyle = '#2a4f6e'; c.beginPath(); c.ellipse(11, 0, 4.4, 3.2, 0, 0, TAU); c.fill();
+    c.fillStyle = '#dff'; c.beginPath(); c.arc(12.6, -1, 0.9, 0, TAU); c.fill();
+    c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(160,255,240,0.9)'; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(8 - i * 4.4, 1.8 + Math.sin(t * 3 + ph + i * 0.7) * 1.4, 0.8, 0, TAU); c.fill(); } c.restore();
+    c.restore();
+  }
+  SP.forEach((s, i) => { const j = Math.min(i, 10); s.hatch = (5 + 2 * j) * MIN; s.grow = (8 + 2.5 * j) * MIN; s.every = (9 + 2 * j) * MIN; });
   Eg.SP = SP;
 
   // ---------- nests ----------
@@ -34,11 +64,13 @@
     const fy = OG.floorY;
     const flat = (bi, f) => { const bm = B[bi]; for (let d = 0; d < 400; d += 6) for (const sg of [1, -1]) { const x = bm.x0 + (bm.x1 - bm.x0) * f + sg * d; if (x < bm.x0 + 60 || x > bm.x1 - 60 || OG.nearCave(x) || OG.nearTrench(x, 40) || OG.RAFTS.some((rx) => Math.abs(rx - x) < 60) || Math.abs(fy(x + 8) - fy(x - 8)) > 8) continue; return { x, y: fy(x) - 6 }; } return null; };
     const cave = (bi, k) => { const cs = OG.caves.filter((c) => B.indexOf(OG.biomeAt(c.x0 + 5)) === bi), c = cs[Math.min(k, cs.length - 1)]; if (!c) return flat(bi, 0.5); const x = (c.x0 + c.x1) / 2 + (k ? 70 : -70); return { x, y: fy(x) - 6 }; };
-    const trench = (bi) => { const tr = OG.TRENCHES[bi]; const x = tr.c + 16; return { x, y: fy(x) - 6 }; };
+    const trench = (bi) => { const tr = OG.TRENCHES[bi]; const x = tr.c + (tr.ab ? 80 : 16); return { x, y: fy(x) - 6 }; };
     const volc = (bi, sg) => { const v = OG.danger.volcanoes.find((q) => q.bi === bi); if (!v) return flat(bi, 0.6); const x = v.x + sg * 78; return { x, y: fy(x) - 6 }; };
     const isle = (bi) => { const q = OG.shore.islets[bi], x = q.x - 0.18 * q.w; return { x, y: OG.shore.topAt(x) - 4, land: true }; };
     const P = [[flat(0, 0.3), flat(0, 0.78)], [isle(1), isle(0)], [cave(2, 0), trench(2)], [flat(2, 0.42), flat(2, 0.82)], [cave(3, 0), trench(3)],
       [volc(3, -1), flat(3, 0.85)], [cave(4, 0), volc(4, 1)], [isle(4), trench(5)], [isle(5), cave(5, 0)], [isle(6), cave(6, 0)], [trench(6), volc(6, -1)]];
+    const shaft = (tier, dx) => { const tr = OG.TRENCHES.find((q) => q.ab && q.ab.tier === tier), x = tr.c + dx; return { x, y: fy(x) - 6 }; };
+    P.push([shaft(1, -12), shaft(1, 14)], [shaft(2, 12), shaft(2, -14)], [shaft(3, -12), shaft(3, 14)]);
     P.forEach((ps, sp) => ps.forEach((q, k) => nests.push({ id: nests.length, sp, k, x: q.x, y: q.y, land: !!q.land, got: -1 })));
   }
   Eg.nests = nests;

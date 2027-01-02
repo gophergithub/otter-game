@@ -7,7 +7,7 @@
   'use strict';
   const OG = (window.OG = window.OG || {});
 
-  const VW = 320, VH = 180, W = 16000, H = 700, SURF = 60, FLOOR = 668;
+  const VW = 320, VH = 180, W = 16000, H = 1180, SURF = 60, FLOOR = 1148, GH = 700;
   const MAXCY = H - VH;
   OG.C = { VW, VH, W, H, SURF, FLOOR, MAXCX: W - VW, MAXCY };
   const TAU = Math.PI * 2;
@@ -59,9 +59,9 @@
     { id: 'kelp', c: 2560, wb: 60, ww: 110, d: 140 },
     { id: 'reef', c: 4400, wb: 60, ww: 115, d: 155 },
     { id: 'wreck', c: 6250, wb: 65, ww: 120, d: 155 },
-    { id: 'deep', c: 8080, wb: 70, ww: 125, d: 175 },
-    { id: 'ruins', c: 10380, wb: 65, ww: 120, d: 160 },
-    { id: 'glacier', c: 14380, wb: 60, ww: 115, d: 165 },
+    { id: 'deep', c: 8080, wb: 70, ww: 125, d: 175, ab: { tier: 1, bottom: 835, wb: 26, ww: 44, name: 'Abyss I' } },
+    { id: 'ruins', c: 10380, wb: 65, ww: 120, d: 160, ab: { tier: 2, bottom: 985, wb: 26, ww: 44, name: 'Abyss II' } },
+    { id: 'glacier', c: 14380, wb: 60, ww: 115, d: 165, ab: { tier: 3, bottom: 1135, wb: 26, ww: 44, name: 'Abyss III' } },
   ];
   OG.TRENCHES = TRENCHES;
   const caves = [
@@ -89,6 +89,12 @@
     for (const c of caves) { const e = smooth(clamp(Math.min(x - c.x0, c.x1 - x) / 60, 0, 1)); y += e * (Math.sin(x * 0.045 + c.x0) * 7 + Math.sin(x * 0.013) * 5); }
     if (x < 190) y = lerp(SURF - 8, y, smooth(clamp((x - 40) / 150, 0, 1))); // beach on the left
     floorArr[x] = y;
+  }
+  // the abyss shafts: a narrow pit in the bottom of three trenches, each deeper than the last
+  for (const tr of TRENCHES) {
+    if (!tr.ab) continue;
+    tr.ab.d = tr.ab.bottom - floorArr[tr.c];
+    for (let x = Math.floor(tr.c - tr.ab.wb - tr.ab.ww); x <= tr.c + tr.ab.wb + tr.ab.ww; x++) floorArr[x] += tr.ab.d * (1 - smooth(clamp((Math.abs(x - tr.c) - tr.ab.wb) / tr.ab.ww, 0, 1)));
   }
   OG.floorY = (x) => {
     x = clamp(x, 0, W);
@@ -158,7 +164,7 @@
   function drawCaustics(ctx, cam, t) {
     if (!causticCanvas) causticCanvas = makeCaustics();
     if (!causticPat) causticPat = ctx.createPattern(causticCanvas, 'repeat');
-    const fade = clamp(1 - (cam.y + VH * 0.5 - SURF) / (H - SURF), 0.22, 1);
+    const fade = clamp(1 - (cam.y + VH * 0.5 - SURF) / (GH - SURF), 0.22, 1);
     ctx.save();
     traceFloor(ctx, cam); ctx.clip();
     ctx.globalCompositeOperation = 'lighter';
@@ -341,15 +347,15 @@
     }
     TRENCHES.forEach((tr, i) => {
       const bot = fy(tr.c);
-      for (let y = SURF + 70, k = 0; y < bot - 24; y += 62, k++) airs.push({ x: tr.c + Math.sin(k * 1.9 + i) * 46, y });
+      for (let y = SURF + 70, k = 0; y < bot - 24; y += 62, k++) airs.push({ x: tr.c + Math.sin(k * 1.9 + i) * (tr.ab ? 16 : 46), y });
       airs.push({ x: tr.c - tr.wb - tr.ww * 0.55, y: fy(tr.c - tr.wb - tr.ww * 0.55) - 30 });
     });
     caves.forEach((c) => { const x = (c.x0 + c.x1) / 2 + 20; airs.push({ x, y: (roofB(c, x) + fy(x)) / 2 }); });
 
     // ---- treasure chests: one at the bottom of each trench, one in each shipwreck ----
-    TRENCHES.slice(0, 5).forEach((tr, i) => chests.push({ x: tr.c + (i % 2 ? 22 : -22), v: [8, 14, 22, 34, 50][i], open: false }));
+    TRENCHES.slice(0, 5).forEach((tr, i) => chests.push({ x: tr.c + (i % 2 ? 22 : -22), v: [8, 14, 22, 34, 160][i], open: false }));
     props.filter((q) => q.kind === 'wreck').forEach((q) => chests.push({ x: q.x - 16 * q.s, v: 18, open: false }));
-    TRENCHES.slice(5).forEach((tr, i) => chests.push({ x: tr.c + (i % 2 ? 22 : -22), v: [64, 80][i], open: false }));
+    TRENCHES.slice(5).forEach((tr, i) => chests.push({ x: tr.c + (i % 2 ? 22 : -22), v: [420, 900][i], open: false }));
     props.filter((q) => q.kind === 'statue').forEach((q, i) => chests.push({ x: q.x + 20, v: 36 + i * 4, open: false }));
     chests.forEach((c, i) => { c.id = i; c.y = fy(c.x) - 5; });
   }
@@ -607,7 +613,7 @@
     drawSky(ctx, cam, t);
     const sy = SURF - cam.y;
     if (sy > VH + 30) return;
-    const wg = ctx.createLinearGradient(0, sy, 0, H - cam.y);
+    const wg = ctx.createLinearGradient(0, sy, 0, GH - cam.y);
     wg.addColorStop(0, '#45c4ea'); wg.addColorStop(0.18, '#2b9fd3'); wg.addColorStop(0.5, '#1370a9');
     wg.addColorStop(0.8, '#0a3f78'); wg.addColorStop(1, '#061f45');
     ctx.fillStyle = wg;
@@ -812,7 +818,7 @@
       ctx.setLineDash([3, 4]); ctx.lineDashOffset = -t * 6;
       ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(VW, ly); ctx.stroke(); ctx.setLineDash([]);
     }
-    const depth = clamp((cam.y + VH / 2 - SURF) / (H - SURF), 0, 1);
+    const depth = clamp((cam.y + VH / 2 - SURF) / (GH - SURF), 0, 1);
     ctx.fillStyle = 'rgba(3,14,34,' + (0.4 * depth).toFixed(3) + ')';
     ctx.fillRect(0, 0, VW, VH);
     const vg = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.5, VW / 2, VH / 2, VH * 1.15);
