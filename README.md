@@ -202,3 +202,6 @@ A new **Expert** page at the Home Raft holds the deepest upgrades, each gated be
 
 ## v0.24 - Resource bar
 Materials now show in two tidy rows (up to six per row) on a soft panel instead of one cramped line.
+
+## v0.25 - Slide Mountain (above the Tide Tunnel)
+A new islet with a snowy peak sits on top of the Tide Tunnel cave, near the start. Walk up, press A at the sign and slide down a long ramp in quasi-3D: steer with the stick, press A to hop bumpers and gaps, hold Boost to go faster, grab coins and blue stars, and stay on the ramp! Bends push you outward and some stretches have half the ramp missing. Bronze/Silver/Gold by coins collected; a prize (shells plus Timber, Amber, Moss or Pearl) can be won every 15 minutes of play, practice is always free.

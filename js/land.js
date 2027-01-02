@@ -26,15 +26,15 @@
   A.S = null;
   const isl = () => OG.shore.islets;
   const tk = (bi) => A.st[bi] || (A.st[bi] = {});
-  A.dump = () => ({ t: A.st, s: A.seen });
-  A.load = (d) => { if (!d) return; for (const k in (d.t || {})) { const o = {}; for (const i in d.t[k]) if (typeof d.t[k][i] === 'number') o[i] = d.t[k][i]; A.st[k] = o; } A.seen = d.s || {}; };
+  A.dump = () => ({ t: A.st, s: A.seen, w: OG.wilds.dump() });
+  A.load = (d) => { if (!d) return; try { OG.wilds.load(d.w); } catch (_) {} for (const k in (d.t || {})) { const o = {}; for (const i in d.t[k]) if (typeof d.t[k][i] === 'number') o[i] = d.t[k][i]; A.st[k] = o; } A.seen = d.s || {}; };
   A.active = (G) => !!(G.room && G.room.indexOf('l:') === 0);
-  A.exitX = (id) => isl()[+id.slice(2)].x;
+  A.exitX = (id) => { const k = id.slice(2), q = isl().find((z) => (z.wild ? z.wild === k : String(z.bi) === k && !z.wild)); return q.x; };
 
   // ---------- the path on the islet ----------
   A.nearest = function (o, G) {
     if (!G.onLand) return null;
-    for (const q of isl()) if (Math.abs(o.x - (q.x + 2)) < 16) return { kind: 'lodge', what: 'enter-land', bi: q.bi, x: q.x + 2, y: SURF - q.h - 20 };
+    for (const q of isl()) if (Math.abs(o.x - (q.x + 2)) < 16) return { kind: 'lodge', what: 'enter-land', bi: q.wild || q.bi, x: q.x + 2, y: SURF - q.h - 20 };
     return null;
   };
   A.draw = function (ctx, cam, t, G) {
@@ -45,7 +45,7 @@
       ctx.strokeStyle = '#6a4a28'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -13); ctx.stroke();
       ctx.fillStyle = '#c9a26a'; ctx.strokeStyle = '#4a3218'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-8, -14); ctx.lineTo(5, -14); ctx.lineTo(9, -11.2); ctx.lineTo(5, -8.4); ctx.lineTo(-8, -8.4); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.strokeStyle = '#3a2610'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-5, -11.2); ctx.lineTo(3, -11.2); ctx.moveTo(1, -13); ctx.lineTo(3, -11.2); ctx.lineTo(1, -9.4); ctx.stroke();
-      if (!A.seen[q.bi]) { const b = Math.sin(t * 3) * 1.2; ctx.fillStyle = 'rgba(255,245,170,0.95)'; ctx.beginPath(); ctx.arc(0, -22 + b, 3.6, 0, TAU); ctx.fill(); H().text(ctx, '!', 0, -21.8 + b, 5.4, '#a06a10', 'center'); }
+      if (!A.seen[q.wild || q.bi]) { const b = Math.sin(t * 3) * 1.2; ctx.fillStyle = 'rgba(255,245,170,0.95)'; ctx.beginPath(); ctx.arc(0, -22 + b, 3.6, 0, TAU); ctx.fill(); H().text(ctx, '!', 0, -21.8 + b, 5.4, '#a06a10', 'center'); }
       ctx.restore();
     }
   };
@@ -71,6 +71,8 @@
   };
   A.begin = function (bi) {
     A.seen[bi] = 1;
+    if (typeof bi === 'string') { A.S = null; OG.wilds.begin(bi); return; }
+    OG.wilds.S = null;
     A.S = { bi, items: build(bi), P: { x: 44, face: 1, vx: 0, ph: 0, mv: false }, fl: [], pt: [], t: 0, msgT: 0 };
   };
   const ready = (S, it) => { const v = tk(S.bi)[it.i]; return v === undefined || OG.playMs - v >= (RESET[it.k] || 25) * 60000; };
@@ -127,6 +129,7 @@
 
   // ---------- update ----------
   A.update = function (dt, inp, G, api) {
+    if (OG.wilds.S) { OG.wilds.update(dt, inp, G, api); return; }
     const S = A.S; if (!S) return; const P = S.P;
     S.t += dt; G.rnear = null; G.actDim = false; G.throwLabel = 'Beach';
     const boost = inp.boost, sp = 46 * (1 + 0.12 * (G.up.speed - 1)) * (boost ? 1.7 : 1);
@@ -209,6 +212,7 @@
     OG.drawGlyph(ctx, sx - w / 2 + 7, sy, G.device, 'action', 0.9); h.text(ctx, label, sx - w / 2 + 14, sy + 0.4, 5, '#fff', 'left');
   };
   A.room = function (ctx, t, G) {
+    if (OG.wilds.S) { OG.wilds.room(ctx, t, G); return; }
     const S = A.S; if (!S) return; const P = PAL[S.bi], pl = S.P, cx = clamp(pl.x - VW / 2, 0, WD - VW), night = S.bi === 4;
     const g = ctx.createLinearGradient(0, 0, 0, GY); g.addColorStop(0, P.sky[0]); g.addColorStop(1, P.sky[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
     if (night) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; for (let i = 0; i < 40; i++) ctx.fillRect((i * 83) % VW, (i * 37) % 80, 1, 1); }

@@ -88,6 +88,8 @@
     let x = bm.x0 + (bm.x1 - bm.x0) * (i ? 0.55 : 0.5); if (OG.RAFTS.some((rx) => Math.abs(rx - x) < 130)) x += 170;
     isl.push({ id: i, x, w: 100, h: HT[i], bi: i });
   });
+  // v0.25: two special islets sit on top of cave areas (Tide Tunnel and Hidden Cave)
+  isl.push({ id: 7, x: 1540, w: 130, h: 24, bi: 0, wild: 'slide' }, { id: 8, x: 3280, w: 130, h: 26, bi: 1, wild: 'forest' });
   S.islets = isl;
   const hgt = (q, x) => { const u = (x - q.x) / (q.w / 2); if (Math.abs(u) >= 1) return 0; return q.h * Math.min(1, Math.pow(1 - u * u, 0.7) * 1.35); };
   S.topAt = (x) => { for (const q of isl) { if (Math.abs(x - q.x) < q.w / 2) { const h = hgt(q, x); if (h > 2) return SURF - h; } } return null; };
@@ -134,6 +136,20 @@
   };
   const deco = (ctx, q, cx, by, t) => {
     const top = (dx) => by - hgt(q, q.x + dx);
+    if (q.wild === 'slide') {   // a snowy peak with a ribbon of slide winding down
+      ctx.fillStyle = '#9fb4c8'; ctx.beginPath(); ctx.moveTo(cx - 34, top(-34) + 2); ctx.lineTo(cx + 2, top(0) - 44); ctx.lineTo(cx + 36, top(34) + 2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f2f8ff'; ctx.beginPath(); ctx.moveTo(cx - 9, top(0) - 32); ctx.lineTo(cx + 2, top(0) - 44); ctx.lineTo(cx + 12, top(0) - 30); ctx.lineTo(cx + 5, top(0) - 34); ctx.lineTo(cx - 2, top(0) - 29); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#46c0ff'; ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx + 2, top(0) - 40); ctx.bezierCurveTo(cx - 20, top(0) - 30, cx + 22, top(0) - 20, cx - 6, top(0) - 8); ctx.bezierCurveTo(cx - 16, top(0) - 3, cx - 10, top(0) + 1, cx - 24, top(-24) + 1); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.8; ctx.stroke();
+      return;
+    }
+    if (q.wild === 'forest') {   // dark pines
+      for (const [dx, sc] of [[-34, 0.9], [-18, 1.2], [-2, 1.0], [16, 1.3], [32, 0.85]]) {
+        const bx = cx + dx, by2 = top(dx) + 1; ctx.fillStyle = '#4a3420'; ctx.fillRect(bx - 1, by2 - 5, 2, 6);
+        ctx.fillStyle = '#1f5a36'; for (let k = 0; k < 3; k++) { const w = (9 - k * 2.2) * sc, yy = by2 - 5 - k * 6 * sc; ctx.beginPath(); ctx.moveTo(bx - w, yy); ctx.lineTo(bx, yy - 9 * sc); ctx.lineTo(bx + w, yy); ctx.closePath(); ctx.fill(); }
+      }
+      return;
+    }
     if (q.bi === 0) { const px = -16; ctx.strokeStyle = '#6a4a28'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx + px, top(px)); ctx.quadraticCurveTo(cx + px + 3, top(px) - 12, cx + px + 1.5, top(px) - 22); ctx.stroke(); ctx.strokeStyle = '#3f9a4c'; ctx.lineWidth = 1.3; for (const a of [-2.6, -1.9, -1.2, -0.5]) { ctx.beginPath(); ctx.moveTo(cx + px + 1.5, top(px) - 22); ctx.quadraticCurveTo(cx + px + 1.5 + Math.cos(a) * 7, top(px) - 22 + Math.sin(a) * 6 - 2 + Math.sin(t * 1.4 + a) * 0.6, cx + px + 1.5 + Math.cos(a) * 12, top(px) - 22 + Math.sin(a) * 2 + 7); ctx.stroke(); } }
     else if (q.bi === 1) { ctx.strokeStyle = '#4d8a3a'; ctx.lineWidth = 0.8; for (let k = -5; k <= 5; k++) { ctx.beginPath(); ctx.moveTo(cx + k * 6, top(k * 6)); ctx.quadraticCurveTo(cx + k * 6 + Math.sin(t + k) * 1.5, top(k * 6) - 7, cx + k * 6 + 2 + Math.sin(t * 1.2 + k), top(k * 6) - 11 - (k % 2) * 3); ctx.stroke(); } }
     else if (q.bi === 2) { for (const dx of [-22, -6, 14, 26]) { ctx.fillStyle = ['#ff8fb0', '#ffd0a0', '#fff0d8', '#f7a0d0'][(dx + 22) % 4]; E(ctx, cx + dx, top(dx) - 2, 3, 2.2); ctx.fill(); } }
