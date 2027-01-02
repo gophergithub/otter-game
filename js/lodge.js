@@ -11,8 +11,8 @@
   const rngS = (s) => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
   const E = (ctx, x, y, rx, ry) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); };
 
-  const LX = 265, BASE = OG.floorY(LX), CAP = 15, RESET = 20 * 60 * 1000, VRESET = 40 * 60 * 1000;
-  L.LX = LX; L.BASE = BASE;
+  const LX = 265, AQX = 372, BASE = OG.floorY(LX), CAP = 15, RESET = 20 * 60 * 1000, VRESET = 40 * 60 * 1000;
+  L.LX = LX; L.AQX = AQX; L.BASE = BASE;
 
   // one building material per biome, in biome order
   const MATS = [
@@ -21,7 +21,8 @@
   ];
   L.MATS = MATS;
   L.mats = {}; MATS.forEach((m) => { L.mats[m.id] = 0; });
-  L.lv = { den: 1, beds: 1, pantry: 1, table: 1, lamp: 1 };
+  L.lv = { den: 1, beds: 1, pantry: 1, table: 1, lamp: 1, shop: 1, aqua: 1 };
+  L.salves = 0; L.salveMax = () => L.lv.shop - 1;
   L.pantry = [];
   L.buff = { t: 0, spd: 1, belly: 1 };
 
@@ -45,6 +46,14 @@
     { id: 'lamp', name: 'Warm Lantern', max: 3, steps: [
       { m: { pearl: 3, kelp: 3 }, s: 28, need: 2, d: 'A nap here makes you faster for a while' },
       { m: { pearl: 6, ice: 5 }, s: 70, need: 3, d: 'Faster and not so hungry after a nap' }] },
+    { id: 'shop', name: 'Workshop', max: 4, steps: [
+      { m: { wood: 6, plank: 4, coral: 3 }, s: 40, need: 2, d: 'Wider chisel zone. Makes kelp salves that heal you' },
+      { m: { plank: 6, pearl: 3, stone: 3 }, s: 80, need: 3, d: 'Even wider chisel zone. 2 salves' },
+      { m: { stone: 6, ice: 5, pearl: 5 }, s: 140, need: 4, d: 'Master chiseller! 3 salves and bonus pieces' }] },
+    { id: 'aqua', name: 'Aquarium', max: 4, steps: [
+      { m: { wood: 6, plank: 5, coral: 5 }, s: 60, need: 2, d: 'Build the Aquarium! 2 egg nests, room for 3 creatures' },
+      { m: { coral: 8, pearl: 4, plank: 6 }, s: 110, need: 3, d: '3 egg nests, room for 5 creatures' },
+      { m: { pearl: 8, stone: 6, ice: 5 }, s: 170, need: 4, d: '4 egg nests, room for 7 creatures' }] },
   ];
   L.PIECES = PIECES;
   const PCAP = [0, 3, 6, 9];
@@ -94,7 +103,7 @@
   L.ch = null;
   L.chiseling = () => !!L.ch;
   L.startChisel = function (n, api, G) {
-    const bi = n.bi, zw = VZONE[bi];
+    const bi = n.bi, zw = Math.min(0.5, VZONE[bi] * (1 + 0.25 * (L.lv.shop - 1)));
     L.ch = { n, hits: 0, need: VHITS[bi], pos: 0, dir: 1, spd: 0.8 + 0.08 * bi, zw, zone: 0.2 + Math.random() * (0.8 - zw - 0.2), t: 0, miss: 0, age: 0 };
     api.sfx('ui');
   };
@@ -114,7 +123,7 @@
         c.hits++; c.n.crack = c.hits / c.need; c.spd += 0.09; c.zone = 0.05 + Math.random() * (0.9 - c.zw);
         api.sfx('clink'); api.spark(c.n.x, c.n.y - 4, 8, VCOL[c.n.mat] || '#fff', 34); api.floater(c.hits + '/' + c.need, c.n.x, c.n.y - 22, '#fff4c0', 6);
         if (c.hits >= c.need) {
-          const add = Math.min(c.n.n + (c.miss === 0 ? 1 : 0), CAP - L.mats[c.n.mat]);
+          const add = Math.min(c.n.n + (c.miss === 0 ? 1 : 0) + (L.lv.shop >= 4 ? 1 : 0), CAP - L.mats[c.n.mat]);
           if (add > 0) { L.mats[c.n.mat] += add; api.floater('+' + add + ' ' + MATS.find((m) => m.id === c.n.mat).name, c.n.x, c.n.y - 16, '#fff4c0', 6.4); }
           else api.toast('That bag is full!');
           c.n.taken = true; c.n.at = Date.now(); c.n.crack = 0; api.sfx('perfect'); api.spark(c.n.x, c.n.y - 6, 26, '#ffffff', 50);
@@ -126,11 +135,12 @@
   };
 
   // ---------- persistence ----------
-  L.dump = () => ({ mats: L.mats, lv: L.lv, pantry: L.pantry, nodes: nodes.filter((q) => q.taken).map((q) => [q.id, q.at || Date.now()]) });
+  L.dump = () => ({ mats: L.mats, lv: L.lv, pantry: L.pantry, salves: L.salves, nodes: nodes.filter((q) => q.taken).map((q) => [q.id, q.at || Date.now()]) });
   L.load = (d) => {
     if (!d) return;
     if (d.mats) MATS.forEach((m) => { if (typeof d.mats[m.id] === 'number') L.mats[m.id] = clamp(Math.round(d.mats[m.id]), 0, CAP); });
     if (d.lv) PIECES.forEach((p) => { if (typeof d.lv[p.id] === 'number') L.lv[p.id] = clamp(Math.round(d.lv[p.id]), 1, p.max); });
+    if (typeof d.salves === 'number') L.salves = clamp(Math.round(d.salves), 0, 3);
     if (Array.isArray(d.pantry)) L.pantry = d.pantry.filter((t) => typeof t === 'string').slice(0, 9);
     (d.nodes || []).forEach((e) => { const q = nodes[e[0]]; if (q) { q.taken = true; q.at = e[1] || Date.now(); } });
   };
@@ -159,18 +169,17 @@
 
   // ---------- gameplay ----------
   const homeX = () => LX;
-  L.inside = (o) => Math.abs(o.x - homeX()) < 38 && o.y > BASE - 46 && o.y < BASE + 2;
+  L.inside = (o) => (Math.abs(o.x - homeX()) < 38 && o.y > BASE - 46 && o.y < BASE + 2) || (L.lv.aqua >= 2 && Math.abs(o.x - AQX) < 34 && o.y > BASE - 40 && o.y < BASE + 2);
   const PANTRY_X = LX + 30;
   L.nearest = function (o, G) {
     let bv = null, bd = 16;
     for (const q of nodes) { if (!q.vein || q.taken) continue; const d = Math.hypot(q.x - o.x, q.y - o.y); if (d < bd) { bd = d; bv = q; } }
     if (bv) return { kind: 'lodge', what: 'chisel', node: bv, x: bv.x, y: bv.y - 20 };
-    if (!L.inside(o)) return null;
-    if (L.lv.pantry >= 2 && Math.abs(o.x - PANTRY_X) < 15) {
-      if (G.pouch.length && L.pantry.length < L.pantryCap()) return { kind: 'lodge', what: 'stock', x: PANTRY_X, y: BASE - 34 };
-      if (!G.pouch.length && L.pantry.length) return { kind: 'lodge', what: 'take', x: PANTRY_X, y: BASE - 34 };
+    if (o.y > BASE - 52 && o.y < BASE + 4) {
+      if (Math.abs(o.x - LX) < 30) return { kind: 'lodge', what: 'enter', x: LX, y: BASE - 30 };
+      if (Math.abs(o.x - AQX) < 30) return { kind: 'lodge', what: L.lv.aqua >= 2 ? 'enter-aqua' : 'build', x: AQX, y: BASE - 34 };
     }
-    return { kind: 'lodge', what: 'build', x: o.x, y: o.y - 16 };
+    return null;
   };
   L.act = function (n, api, G) {
     if (n.what === 'stock') {
@@ -179,10 +188,31 @@
     } else if (n.what === 'take') {
       let c = 0; while (L.pantry.length && G.pouch.length < G.cap) { G.pouch.push(L.pantry.shift()); c++; }
       if (c) { api.toast('Took ' + c + (c > 1 ? ' snacks' : ' snack')); api.sfx('collect'); api.save(); } else api.toast('Your pouch is full!');
-    } else if (n.what === 'chisel') L.startChisel(n.node, api, G);
+    } else if (n.what === 'enter') api.enter('lodge');
+    else if (n.what === 'enter-aqua') api.enter('aqua');
+    else if (n.what === 'chisel') L.startChisel(n.node, api, G);
     else api.openBuild();
   };
+  L.refill = function (api) { if (L.salves < L.salveMax()) { L.salves = L.salveMax(); if (api) api.toast('Kelp salves restocked'); } };
+  L.tick = function (dt, G, api) {   // runs everywhere: the pantry feeds the pups, happy pups forage
+    const hp = G.pups.filter((p) => p.st === 2), T = OG.TYPES;
+    if (L.pantry.length && hp.length && T) {
+      L.feedT = (L.feedT || 0) - dt;
+      if (L.feedT <= 0) {
+        L.feedT = 2; const p = hp.reduce((a, b) => (b.joy < a.joy ? b : a));
+        if (p.joy < 0.4) { let bi = 0; L.pantry.forEach((ty, i) => { if (T[ty].rank < T[L.pantry[bi]].rank) bi = i; }); const ty = L.pantry.splice(bi, 1)[0]; p.joy = Math.min(1, p.joy + 0.55 + 0.08 * T[ty].rank); api.toast('The pantry fed a hungry pup'); api.sfx('pup'); api.save(); }
+      }
+    }
+    const happy = hp.filter((p) => p.joy > 0.6).length;
+    L.giftT = (L.giftT || 0) + dt * happy;
+    if (L.giftT >= 260) {
+      L.giftT = 0; const vis = Math.max(...G.visited.map((v, i) => (v ? i : 0))), pool = [0, 1].concat(vis >= 2 ? [2] : [], vis >= 3 ? [3] : []), i = pool[Math.floor(Math.random() * pool.length)];
+      if (L.mats[MATS[i].id] < CAP) { L.add(i, 1); api.toast('A pup found some ' + MATS[i].name + '!'); api.sfx('sparkle'); api.save(); }
+    }
+    if (OG.danger.hurt >= 0.6 && L.salves > 0) { L.salves--; OG.danger.hurt = 0.1; api.toast('Used a kelp salve!'); api.sfx('sparkle'); api.save(); }
+  };
   L.onNap = function (api) {
+    L.refill(api);
     const lamp = L.lv.lamp;
     if (lamp >= 2) {
       L.buff = { t: 240, spd: lamp >= 3 ? 1.15 : 1.08, belly: lamp >= 3 ? 1.5 : 1.25 };
@@ -330,7 +360,31 @@
       const pg = ctx.createRadialGradient(sw - 0.6, ly + 1, 0.2, sw, ly + 2, 3.4); pg.addColorStop(0, '#fff'); pg.addColorStop(1, '#ffd98a'); ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(sw, ly + 2.4, 3, 0, TAU); ctx.fill();
     }
   }
+  function drawDoor(ctx, t) {
+    ctx.fillStyle = 'rgba(255,225,150,0.35)'; ctx.beginPath(); ctx.roundRect(-8, -24, 16, 24, [8, 8, 0, 0]); ctx.fill();
+    ctx.strokeStyle = L.lv.den >= 4 ? '#7c7a6a' : '#5a3a1e'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.roundRect(-8, -24, 16, 24, [8, 8, 0, 0]); ctx.stroke();
+    if (L.lv.lamp >= 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const a = 0.4 + 0.1 * Math.sin(t * 3), gg = ctx.createRadialGradient(0, -14, 0, 0, -14, 24); gg.addColorStop(0, 'rgba(255,230,150,' + a + ')'); gg.addColorStop(1, 'rgba(255,200,90,0)'); ctx.fillStyle = gg; ctx.fillRect(-24, -38, 48, 48); ctx.restore(); }
+  }
+  function drawAqua(ctx, cam, t) {
+    const sx = AQX - cam.x; if (sx < -60 || sx > VW + 60) return;
+    const by = OG.floorY(AQX) - cam.y, lv = L.lv.aqua;
+    ctx.save(); ctx.translate(sx, by);
+    ctx.fillStyle = '#8c8a7c'; ctx.strokeStyle = '#4a483e'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.roundRect(-36, -5, 72, 7, 2); ctx.fill(); ctx.stroke();
+    if (lv < 2) {   // foundation and a sign
+      ctx.strokeStyle = '#6a4a28'; ctx.lineWidth = 1.6; for (const x of [-30, -10, 10, 30]) { ctx.beginPath(); ctx.moveTo(x, -5); ctx.lineTo(x, -18); ctx.stroke(); }
+      ctx.fillStyle = '#c99a62'; ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.roundRect(-16, -32, 32, 10, 1.5); ctx.fill(); ctx.stroke(); OG.hud._h.text(ctx, 'Aquarium soon', 0, -26.6, 4.2, '#4a2e10', 'center');
+    } else {
+      const g = ctx.createRadialGradient(0, -22, 4, 0, -22, 40); g.addColorStop(0, 'rgba(150,235,255,0.35)'); g.addColorStop(1, 'rgba(60,160,220,0.5)');
+      ctx.fillStyle = g; ctx.strokeStyle = 'rgba(225,250,255,0.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(0, -5, 34, 38, 0, Math.PI, TAU); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 0.6; for (const u of [-18, 0, 18]) { ctx.beginPath(); ctx.moveTo(u, -5); ctx.quadraticCurveTo(u * 0.7, -30, u * 0.3, -42); ctx.stroke(); }
+      for (let k = 0; k < Math.min(5, OG.eggs.tank.length); k++) { const c = OG.eggs.tank[k], fx = -20 + ((t * 6 + k * 19) % 40), fy = -30 + Math.sin(t + k * 2) * 6 - (k % 2) * 6; ctx.fillStyle = 'hsl(' + OG.eggs.SP[c.sp].hue + ',70%,65%)'; ctx.beginPath(); ctx.ellipse(fx, fy, 3.4, 1.8, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.moveTo(fx - 3, fy); ctx.lineTo(fx - 6, fy - 2); ctx.lineTo(fx - 6, fy + 2); ctx.fill(); }
+      ctx.fillStyle = 'rgba(255,225,150,0.4)'; ctx.beginPath(); ctx.roundRect(-8, -24, 16, 20, [8, 8, 0, 0]); ctx.fill(); ctx.strokeStyle = '#c9d8e2'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.roundRect(-8, -24, 16, 20, [8, 8, 0, 0]); ctx.stroke();
+      if (lv >= 4) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const a = 0.4 + 0.15 * Math.sin(t * 2), gg = ctx.createRadialGradient(0, -46, 0, 0, -46, 16); gg.addColorStop(0, 'rgba(190,240,255,' + a + ')'); gg.addColorStop(1, 'rgba(120,200,255,0)'); ctx.fillStyle = gg; ctx.fillRect(-16, -62, 32, 32); ctx.restore(); ctx.fillStyle = 'rgba(190,235,255,0.95)'; ctx.beginPath(); ctx.moveTo(-3, -42); ctx.lineTo(0, -52); ctx.lineTo(3, -42); ctx.fill(); }
+    }
+    ctx.restore();
+  }
   L.draw = function (ctx, cam, t, G) {
+    drawAqua(ctx, cam, t);
     const sx = LX - cam.x; if (sx < -80 || sx > VW + 80) {} else {
       const by = BASE - cam.y;
       ctx.save(); ctx.translate(sx, by);
@@ -339,7 +393,7 @@
       ctx.beginPath(); ctx.ellipse(0, 0, 47, 46, 0, Math.PI, TAU); ctx.fill(); ctx.stroke();
       drawDen(ctx, t);
       if (L.lv.den === 1) drawPocket(ctx, t);
-      drawDecor(ctx, t, G);
+      drawDoor(ctx, t);
       ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(0, 0, 42, 42, 0, Math.PI * 1.08, Math.PI * 1.3); ctx.stroke();
       ctx.restore();
     }
@@ -369,7 +423,9 @@
     const sx = n.x - cam.x, sy = n.y - cam.y + Math.sin(t * 3) - 4, h = OG.hud._h;
     h.rr(ctx, sx - 12, sy - 6.5, 24, 13, 4); ctx.fillStyle = 'rgba(6,28,56,0.62)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 0.5; ctx.stroke();
     OG.drawGlyph(ctx, sx - 5.5, sy, G.device, 'action', 1);
-    if (n.what === 'build' || n.what === 'chisel') {   // hammer
+    if (n.what === 'enter' || n.what === 'enter-aqua') {   // door
+      ctx.fillStyle = '#d9b784'; ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.roundRect(sx + 3, sy - 4, 7, 8, [3.5, 3.5, 0.5, 0.5]); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx + 8, sy + 0.4, 0.6, 0, TAU); ctx.fill();
+    } else if (n.what === 'build' || n.what === 'chisel') {   // hammer
       ctx.strokeStyle = '#d9b784'; ctx.lineWidth = 1; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sx + 4.6, sy + 3); ctx.lineTo(sx + 8, sy - 1); ctx.stroke();
       ctx.fillStyle = '#b9c4cf'; ctx.fillRect(sx + 5.4, sy - 4.2, 5, 2.6);
     } else {
@@ -426,6 +482,7 @@
     for (const c of OG.chests) if (!c.open) dot(c.x, y0 + 0.4, '#ffd24a');
     for (const p of G.pups) if (p.st === 0) dot(p.hx, y0 + 1.9, '#ff9a4a');
     if (lv >= 3) {
+      if (OG.eggs) OG.eggs.map(ctx, X, y0);
       for (const p of OG.extras.pals) if (!p.friend) dot(p.x, y0 + 3.3, '#ff7fa4');
       for (const q of OG.extras.rallies) if (!q.done) dot(q.rings[0].x, y0 + 3.3, '#8dff8a');
     }

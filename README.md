@@ -113,3 +113,10 @@ Treasure chests sit at the bottom of every trench and in the shipwrecks. They sa
 
 Bump the version string in `index.html` (script and css `?v=` values, and the `#ver` label)
 and in `js/main.js` so the iPad Home Screen app picks up new files.
+
+## Lodge interiors, eggs and the Aquarium (v0.12)
+- **Go inside.** Swim up to the Otter Lodge door (or the Aquarium dome next to it) and press A. Each is its own room you can swim around, Zelda-style. The lodge has a workbench (build menu), pantry, hearth (rest), map table, and a nursery where you can hand-feed your pups.
+- **Food matters.** Stocked Pantry snacks now feed hungry pups by themselves, and happy pups occasionally bring back building materials. Snacks you carry can be fed to pups or to Aquarium creatures.
+- **Eggs.** 22 hidden nests hold 11 creature species, and only some nests have an egg at any time. Nests refresh in 40 minute windows, and deeper creatures are rarer. Carry up to 3 eggs.
+- **Aquarium.** Build it at the lodge, set eggs in the incubator nests, and raise the hatchlings. Fed adults produce rare materials. Release a creature if you want room for another.
+- **Upgrades that help outside.** Den 3 and 4 add pouch slots. The Workshop widens the chisel zone and makes kelp salves that heal you automatically. Beds speed digging, and the Map Table shows egg nests you have found.

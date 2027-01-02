@@ -62,6 +62,7 @@
   };
   D.heal = function (api) { if (D.hurt > 0.02) { D.hurt = 0; if (api) api.toast('All healed up!'); } D.hurt = 0; };
 
+  D.jelly = jelly; D.JCOL = [['rgba(255,80,160,0.75)', 'rgba(255,110,200,0.55)', '#ffb8de'], ['rgba(190,80,255,0.75)', 'rgba(210,120,255,0.55)', '#f0b4ff']];
   D.update = function (dt, o, G, api, playing) {
     const t = G.t;
     if (D.imm > 0) D.imm -= dt; if (D.flash > 0) D.flash -= dt;

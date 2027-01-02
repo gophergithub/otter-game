@@ -79,11 +79,12 @@
     if (OG.extras && G.state !== 'title') OG.extras.hud(ctx, G, t);
     if (OG.lodge && G.state === 'play') OG.lodge.hud(ctx, G, t);
     if (OG.danger && G.state === 'play') OG.danger.hud(ctx, G, t);
+    if (OG.eggs && G.state === 'play') OG.eggs.hud(ctx, G, t);
     if (G.state === 'play') hud.nose(ctx, G, t);
     if (G.state === 'play') hud.strip(ctx, G, t);
-    if (G.state === 'play') hud.minimap(ctx, G, t);
+    if (G.state === 'play' && !G.room) hud.minimap(ctx, G, t);
     // biome banner
-    if (G.bannerT > 0 && G.banner) {
+    if (G.bannerT > 0 && G.banner && !G.room) {
       const a = Math.max(0, Math.min(1, G.bannerT / 0.8, (3.4 - G.bannerT) / 0.5));
       ctx.globalAlpha = a;
       text(ctx, G.banner.name, VW / 2, 36 - (1 - a) * 3, 12, '#fff4cf', 'center');
@@ -250,7 +251,7 @@
 
   // ---------- raft shop ----------
   const SHOP = { x: 58, y0: 43, rh: 13.2, w: 204, h: 11.8 };
-  hud.shopRow = (i) => ({ x: SHOP.x, y: SHOP.y0 + i * SHOP.rh, w: SHOP.w, h: SHOP.h });
+  hud.shopRow = (i) => { const rh = hud._n > 5 ? 11.2 : SHOP.rh; return { x: SHOP.x, y: SHOP.y0 + i * rh, w: SHOP.w, h: rh - 1.4 }; };
   function upIcon(ctx, id, x, y) {
     ctx.save(); ctx.translate(x, y);
     if (id === 'breath') {
@@ -314,6 +315,7 @@
       text(ctx, OG.TABS[pg], q.x + q.w / 2, q.y + 4.9, 5.6, on ? '#fff4cf' : '#a9c9e6', 'center');
     });
     text(ctx, '\u25C0', 56, 34.4, 5.6, '#a9c9e6', 'center'); text(ctx, '\u25B6', 264, 34.4, 5.6, '#a9c9e6', 'center');
+    hud._n = G.rows.length;
     G.rows.forEach((u, i) => {
       const r = hud.shopRow(i), has = u.lvl !== undefined, max = has && u.lvl >= u.max;
       const sel = G.sel === i, can = has ? !max && G.shells >= u.cost : true;
