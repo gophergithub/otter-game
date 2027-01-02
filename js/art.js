@@ -467,11 +467,11 @@
     ctx.fillStyle = 'rgba(255,255,255,0.96)';
     for (const p of parts) { ctx.beginPath(); ctx.ellipse(x + p[0] * s, y + p[1] * s, p[2] * s, p[3] * s, 0, 0, TAU); ctx.fill(); }
   }
-  const clouds = [[30, 14, 1.0, 2.2], [160, 30, 0.8, 1.6], [270, 10, 1.1, 2.8], [110, 6, 0.6, 1.2]];
+  const clouds = [[30, 14, 1.0, 2.2], [160, 30, 0.8, 1.6], [270, 10, 1.1, 2.8], [110, 6, 0.6, 1.2], [60, -40, 0.9, 1.8], [230, -75, 1.0, 2.4], [130, -110, 0.7, 1.4], [20, -150, 1.1, 2.0], [250, -185, 0.8, 1.7], [140, -225, 1.0, 2.6], [50, -265, 0.7, 1.2], [270, -300, 0.9, 2.1]];
   function drawSky(ctx, cam, t) {
     const sy = SURF - cam.y;
-    const g = ctx.createLinearGradient(0, sy - 70, 0, sy);
-    g.addColorStop(0, '#4fb0ea'); g.addColorStop(0.65, '#a9dcf5'); g.addColorStop(1, '#eaf9ff');
+    const g = ctx.createLinearGradient(0, sy - 340, 0, sy);
+    g.addColorStop(0, '#2b63c4'); g.addColorStop(0.55, '#4fb0ea'); g.addColorStop(0.88, '#a9dcf5'); g.addColorStop(1, '#eaf9ff');
     ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
     if (sy < -40) return;
     // sun with glow
@@ -606,6 +606,7 @@
   art.back = function (ctx, cam, t) {
     drawSky(ctx, cam, t);
     const sy = SURF - cam.y;
+    if (sy > VH + 30) return;
     const wg = ctx.createLinearGradient(0, sy, 0, H - cam.y);
     wg.addColorStop(0, '#45c4ea'); wg.addColorStop(0.18, '#2b9fd3'); wg.addColorStop(0.5, '#1370a9');
     wg.addColorStop(0.8, '#0a3f78'); wg.addColorStop(1, '#061f45');

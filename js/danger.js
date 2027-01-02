@@ -54,6 +54,7 @@
 
   D.hit = function (amt, src, api, o, fromX, soft) {
     if (D.imm > 0) return false;
+    if (OG.moves && OG.moves.absorb(api)) return false;
     D.hurt = Math.min(1, D.hurt + amt); D.flash = 0.6; D.imm = 1.6; D.src = src;
     if (o && !soft) { o.vx = Math.sign(o.x - (fromX === undefined ? o.x - 1 : fromX) || 1) * 95; o.vy = -45; }
     api.sfx('hurt');

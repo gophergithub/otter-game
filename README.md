@@ -120,3 +120,10 @@ and in `js/main.js` so the iPad Home Screen app picks up new files.
 - **Eggs.** 22 hidden nests hold 11 creature species, and only some nests have an egg at any time. Nests refresh in 40 minute windows, and deeper creatures are rarer. Carry up to 3 eggs.
 - **Aquarium.** Build it at the lodge, set eggs in the incubator nests, and raise the hatchlings. Fed adults produce rare materials. Release a creature if you want room for another.
 - **Upgrades that help outside.** Den 3 and 4 add pouch slots. The Workshop widens the chisel zone and makes kelp salves that heal you automatically. Beds speed digging, and the Map Table shows egg nests you have found.
+
+## Moves, air tricks and Style (v0.13)
+- **New buttons (pad / keyboard):** LT / C = Sonar ping (shows food, ore veins, chests, dig spots, and nearby eggs). LB / Z = Dash (brief speed burst, safe from hits). RB / X = Bubble shield (soaks up one hit, costs a little breath).
+- **Pump launch:** hold boost near the surface and mash A to charge, then swim up through the surface for a much higher leap (up to about 2x the old height).
+- **Air tricks:** in the air A = Barrel Roll, X = Double Spin, LB = Backflip, RB = Frontflip, LT = Superman. Mix different tricks for a combo multiplier, fly through the gold rings, and land to bank Style points.
+- **Style decor:** spend Style on the new Style page (raft menu and lodge bench). Each piece shows up in the lodge and gives a perk: more Style, faster dash, faster sonar, shell rewards for big combos, a bubble launchpad beside the raft, and party lights that double pup material finds.
+- The sky now extends high above the waves.

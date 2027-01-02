@@ -80,6 +80,7 @@
     if (OG.lodge && G.state === 'play') OG.lodge.hud(ctx, G, t);
     if (OG.danger && G.state === 'play') OG.danger.hud(ctx, G, t);
     if (OG.eggs && G.state === 'play') OG.eggs.hud(ctx, G, t);
+    if (OG.moves && G.state === 'play') OG.moves.hud(ctx, G, t);
     if (G.state === 'play') hud.nose(ctx, G, t);
     if (G.state === 'play') hud.strip(ctx, G, t);
     if (G.state === 'play' && !G.room) hud.minimap(ctx, G, t);
@@ -225,11 +226,11 @@
     text(ctx, 'Controls', VW / 2, 20, 10, '#fff4cf', 'center');
     const d = G.device;
     const rows = d === 'pad'
-      ? [['move', 'Swim'], ['look', 'Look around'], ['boost', 'Boost (RT, LT, B or bumpers)'], ['action', 'Crack a shell / open the shop'], ['throw', 'Throw a snack (nap on a raft)'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']]
+      ? [['move', 'Swim'], ['look', 'Look around'], ['boost', 'Boost (RT or B)'], ['action', 'Crack a shell / open / pump'], ['throw', 'Throw a snack (nap on a raft)'], ['dash', 'Dash (swim) / Backflip (air)'], ['shield', 'Bubble shield / Frontflip (air)'], ['sonar', 'Sonar ping / Superman (air)'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']]
       : d === 'touch'
         ? [['move', 'Swim: drag on the left'], ['boost', 'Boost: yellow button'], ['action', 'Crack a shell: shell button']]
-        : [['move', 'Swim'], ['mouseswim', 'Hold to swim toward the mouse'], ['boost', 'Boost'], ['action', 'Crack a shell / open the shop'], ['mouseact', 'Same, with the mouse'], ['throw', 'Throw a snack (nap on a raft)'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']];
-    const y0 = 33, rh = d === 'touch' ? 13 : 10.3;
+        : [['move', 'Swim'], ['mouseswim', 'Hold to swim toward the mouse'], ['boost', 'Boost'], ['action', 'Crack a shell / open the shop'], ['mouseact', 'Same, with the mouse'], ['throw', 'Throw a snack (nap on a raft)'], ['dash', 'Dash / Backflip'], ['shield', 'Bubble shield / Frontflip'], ['sonar', 'Sonar / Superman'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']];
+    const y0 = 31, rh = d === 'touch' ? 13 : rows.length > 9 ? 8.5 : 10.3;
     rows.forEach((r, i) => {
       const y = y0 + i * rh;
       OG.drawGlyph(ctx, 68, y, d, r[0], 1.25);
@@ -238,9 +239,9 @@
     const ty = y0 + rows.length * rh + 6;
     ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(40, ty - 5, 240, 0.5);
     const tips = [
-      'Collect food, then crack it open at the surface. Tap when the rings match!',
-      'Big air bubbles refill your breath. Crabs are shy: swim slowly to sneak up!',
-      'Rescue baby otters! Hide in kelp from sharks, or throw a snack to shoo them.',
+      'Boost up near the surface and tap A fast to pump a super launch!',
+      'In the air: A roll, X double spin, LB back, RB front, LT superman. Land for Style!',
+      'Spend Style on lodge decor with real perks. Sonar shows food, veins and eggs.',
     ];
     tips.forEach((tp, i) => text(ctx, tp, VW / 2, ty + 3 + i * 8, 5.2, '#cfeaff', 'center'));
     const gw = OG.glyphW(d, 'help', 1) || OG.glyphW(d, 'pause', 1);
@@ -306,8 +307,9 @@
     panel(ctx, 50, 10, 220, 150);
     const home = G.raftIdx === 0;
     text(ctx, G.lodgeMenu ? 'Otter Lodge' : home ? 'Home Raft' : 'Otter Raft Shop', VW / 2, 22, 9, '#fff4cf', 'center');
-    OG.drawClam(ctx, 236, 23, 0.85, undefined, true);
-    text(ctx, String(G.shells), 262, 22.4, 8.5, '#ffe28a', 'right');
+    if (G.pages[G.page] === 'style') { text(ctx, '\u2605', 236, 22.6, 8.5, '#ffe070', 'center'); text(ctx, String(OG.moves.style), 262, 22.4, 8.5, '#ffe9a0', 'right'); }
+    else { OG.drawClam(ctx, 236, 23, 0.85, undefined, true);
+    text(ctx, String(G.shells), 262, 22.4, 8.5, '#ffe28a', 'right'); }
     if (G.pages.length > 1) G.pages.forEach((pg, i) => {   // page tabs: switch with left / right (or click)
       const q = hud.tabRect(G, i), on = G.page === i;
       rr(ctx, q.x, q.y, q.w, q.h, q.h / 2); ctx.fillStyle = on ? 'rgba(255,240,170,0.3)' : 'rgba(255,255,255,0.07)'; ctx.fill();
@@ -318,12 +320,12 @@
     hud._n = G.rows.length;
     G.rows.forEach((u, i) => {
       const r = hud.shopRow(i), has = u.lvl !== undefined, max = has && u.lvl >= u.max;
-      const sel = G.sel === i, can = has ? !max && G.shells >= u.cost : true;
+      const sel = G.sel === i, can = has ? !max && (u.style ? OG.moves.style >= u.cost : G.shells >= u.cost) : true;
       const flash = G.shopFlash > 0 && G.shopRow === i ? G.shopFlash : 0, cy = r.y + r.h / 2;
       rr(ctx, r.x, r.y, r.w, r.h, 3.2);
       ctx.fillStyle = sel ? 'rgba(255,240,170,' + (0.2 + flash * 0.4) + ')' : 'rgba(255,255,255,0.06)'; ctx.fill();
       if (sel) { ctx.strokeStyle = 'rgba(255,240,170,0.85)'; ctx.lineWidth = 0.8; ctx.stroke(); }
-      if (u.build) { ctx.save(); ctx.translate(r.x + 10, cy); OG.lodge.buildIcon(ctx, u.id); ctx.restore(); } else upIcon(ctx, u.id, r.x + 10, cy);
+      if (u.style) OG.moves.icon(ctx, u.id, r.x + 10, cy); else if (u.build) { ctx.save(); ctx.translate(r.x + 10, cy); OG.lodge.buildIcon(ctx, u.id); ctx.restore(); } else upIcon(ctx, u.id, r.x + 10, cy);
       if (u.id === 'go') {
         ctx.beginPath(); ctx.arc(r.x + 10, cy, 4.6, 0, TAU); ctx.fillStyle = u.known ? BCOL[u.biome] : 'rgba(255,255,255,0.14)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 0.5; ctx.stroke();
         if (u.known) { ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.moveTo(r.x + 8.4, cy - 2.4); ctx.lineTo(r.x + 12.4, cy); ctx.lineTo(r.x + 8.4, cy + 2.4); ctx.closePath(); ctx.fill(); }
@@ -346,7 +348,7 @@
       else {
         if (u.build) OG.lodge.drawReq(ctx, u, r.x + 96, cy, hud._h); else if (u.mats && u.mats.length) OG.lodge.drawReq(ctx, u, r.x + 122, cy, hud._h);
         text(ctx, String(u.cost), r.x + r.w - 8, cy + 0.3, 6.4, can ? '#ffe28a' : '#ff9d8a', 'right');
-        OG.drawClam(ctx, r.x + r.w - 14 - tw(ctx, String(u.cost), 6.4), cy + 2.4, 0.66, undefined, true);
+        if (u.style) text(ctx, '\u2605', r.x + r.w - 13 - tw(ctx, String(u.cost), 6.4), cy + 0.4, 6.4, '#ffe070', 'center'); else OG.drawClam(ctx, r.x + r.w - 14 - tw(ctx, String(u.cost), 6.4), cy + 2.4, 0.66, undefined, true);
       }
     });
     const su = G.rows[G.sel] || G.rows[0];
@@ -358,7 +360,7 @@
     if (G.pages.length > 1) text(ctx, 'Left / right: switch pages', VW / 2, 151, 4.6, '#9fc3e3', 'center');
   };
   const BCOL = ['#8fdcf0', '#2f9a62', '#e0708f', '#8a7a4a', '#2a3a8a', '#c9a64a', '#cfe8f6'];
-  hud.tabRect = (G, i) => { const n = G.pages.length, w = 38, gap = 3, tot = n * w + (n - 1) * gap, x0 = VW / 2 - tot / 2; return { x: x0 + i * (w + gap), y: 29.5, w, h: 9.4 }; };
+  hud.tabRect = (G, i) => { const n = G.pages.length, w = Math.min(38, Math.floor((212 - (n - 1) * 3) / n)), gap = 3, tot = n * w + (n - 1) * gap, x0 = VW / 2 - tot / 2; return { x: x0 + i * (w + gap), y: 29.5, w, h: 9.4 }; };
   hud.tabAt = (G, x, y) => { for (let i = 0; i < G.pages.length; i++) { const q = hud.tabRect(G, i); if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) return i; } return -1; };
   // Sharp Nose: little arrows at the screen edge pointing to food just out of sight
   hud.nose = function (ctx, G, t) {

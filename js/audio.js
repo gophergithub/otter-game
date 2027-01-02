@@ -140,6 +140,11 @@
     zap() { tone(900, 0.16, 'sawtooth', 0.06, 200); noise(0.1, 0.3, 3000); },
     thunder() { noise(1.3, 0.45, 300); tone(48, 1.1, 'sine', 0.14, 30); },
     hurt() { tone(300, 0.22, 'sawtooth', 0.09, 120); noise(0.12, 0.25, 900); },
+    ping() { tone(900, 0.5, 'sine', 0.1, 1500); tone(1350, 0.6, 'sine', 0.05, 2000, 0.12); },
+    pump() { tone(260, 0.07, 'square', 0.06, 520); noise(0.05, 0.3, 3000); },
+    flip() { tone(500, 0.18, 'triangle', 0.09, 1100); },
+    shield() { tone(420, 0.3, 'sine', 0.1, 840); tone(630, 0.3, 'sine', 0.06, 1260, 0.08); },
+    dash() { noise(0.18, 0.35, 2600); tone(300, 0.15, 'sine', 0.06, 700); },
     whoosh() { noise(0.35, 0.3, 1800); tone(400, 0.3, 'sine', 0.05, 900); },
 
     // called every frame: music crossfade, depth muffling, ambience, swim sounds

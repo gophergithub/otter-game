@@ -154,6 +154,7 @@
     if (den === 4) { for (let y = 0; y < FLOOR; y += 14) { ctx.beginPath(); ctx.moveTo(ox, y); ctx.lineTo(ox + w, y); ctx.stroke(); for (let x = (y / 14) % 2 ? 0 : 14; x < w; x += 28) { ctx.beginPath(); ctx.moveTo(ox + x, y); ctx.lineTo(ox + x, y + 14); ctx.stroke(); } } }
     else if (den >= 2) for (let x = 0; x < w; x += 12) { ctx.beginPath(); ctx.moveTo(ox + x, 0); ctx.lineTo(ox + x, FLOOR); ctx.stroke(); }
     else { ctx.strokeStyle = '#3c9a60'; ctx.lineWidth = 3.2; for (let x = 6; x < w; x += 22) { ctx.beginPath(); ctx.moveTo(ox + x, FLOOR); ctx.quadraticCurveTo(ox + x + Math.sin(t + x) * 4, 80, ox + x + 4 + Math.sin(t * 0.8 + x) * 5, 6); ctx.stroke(); } }
+    if (OG.moves) OG.moves.drawRoom(ctx, cam, t, G, w);
     // round windows onto the sea
     for (let x = 90; x < w - 40; x += 110) { const wy = 48; ctx.fillStyle = 'rgba(120,205,240,0.6)'; ctx.strokeStyle = den === 4 ? '#7c7a6a' : '#4e321a'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(ox + x, wy, 12, 0, TAU); ctx.fill(); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(ox + x - 12, wy); ctx.lineTo(ox + x + 12, wy); ctx.moveTo(ox + x, wy - 12); ctx.lineTo(ox + x, wy + 12); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(ox + x - 4, wy - 4, 4, 0, TAU); ctx.fill(); }
     if (den >= 3) { ctx.fillStyle = den === 4 ? '#6a6a5c' : '#6e4a26'; ctx.fillRect(ox, 0, w, 8); for (let x = 20; x < w; x += 70) ctx.fillRect(ox + x, 0, 5, 20); }

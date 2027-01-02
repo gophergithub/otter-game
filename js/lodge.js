@@ -205,7 +205,7 @@
     }
     const happy = hp.filter((p) => p.joy > 0.6).length;
     L.giftT = (L.giftT || 0) + dt * happy;
-    if (L.giftT >= 260) {
+    if (L.giftT >= (OG.moves && OG.moves.has('party') ? 130 : 260)) {
       L.giftT = 0; const vis = Math.max(...G.visited.map((v, i) => (v ? i : 0))), pool = [0, 1].concat(vis >= 2 ? [2] : [], vis >= 3 ? [3] : []), i = pool[Math.floor(Math.random() * pool.length)];
       if (L.mats[MATS[i].id] < CAP) { L.add(i, 1); api.toast('A pup found some ' + MATS[i].name + '!'); api.sfx('sparkle'); api.save(); }
     }

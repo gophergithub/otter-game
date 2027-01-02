@@ -160,6 +160,9 @@
     boost: { pad: ['RT'], kb: ['k:Space'], touch: ['tboost'] },
     action: { pad: ['A'], kb: ['k:E'], touch: ['tact'] },
     throw: { pad: ['X'], kb: ['k:Q'], touch: [] },
+    dash: { pad: ['LB'], kb: ['k:Z'], touch: [] },
+    shield: { pad: ['RB'], kb: ['k:X'], touch: [] },
+    sonar: { pad: ['LT'], kb: ['k:C'], touch: [] },
     back: { pad: ['B'], kb: ['k:Esc'], touch: [] },
     pause: { pad: ['Start'], kb: ['k:Esc'], touch: [] },
     help: { pad: ['Y'], kb: ['k:H'], touch: [] },
@@ -170,7 +173,7 @@
   };
   function nameW(n) {
     if (n.startsWith('k:')) { const l = n.slice(2); return l === 'Space' ? 16 : l === 'WASD' ? 19 : l === 'Esc' ? 10.5 : 7.6; }
-    if (n === 'RT' || n === 'LT') return 11.5;
+    if (n === 'RT' || n === 'LT' || n === 'LB' || n === 'RB') return 11.5;
     if (n === 'Start' || n === 'Back') return 14;
     if (n === 'LMB' || n === 'RMB') return 7;
     return 9.4;
@@ -188,7 +191,7 @@
     } else if (n === 'LS' || n === 'RS') {
       ctx.fillStyle = '#2b2f3a'; ctx.strokeStyle = '#9aa3b5'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, TAU); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#4a5163'; ctx.beginPath(); ctx.arc(0, 0, 2.7, 0, TAU); ctx.fill(); label(ctx, n[0], 3.4, '#e8edf7');
-    } else if (n === 'RT' || n === 'LT' || n === 'Start' || n === 'Back') {
+    } else if (n === 'RT' || n === 'LT' || n === 'LB' || n === 'RB' || n === 'Start' || n === 'Back') {
       pill(ctx, nameW(n) - 0.6, 6.4, '#2b2f3a', '#9aa3b5'); label(ctx, n, n.length > 2 ? 3.6 : 3.9, '#e8edf7');
     } else if (n.startsWith('k:')) {
       const l = n.slice(2); pill(ctx, nameW(n) - 0.6, 7.4, '#f2f2f2', '#8a8f98'); label(ctx, l, l.length > 1 ? 3.9 : 4.8, '#2a2f38');
