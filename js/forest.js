@@ -49,7 +49,7 @@
   F.make = () => {
     if (!LAY) LAY = layout();
     const S = { lay: { trees: LAY.trees, rocks: LAY.rocks, bushes: LAY.bushes.map((b) => Object.assign({}, b, { alive: true })) }, P: { x: START.x, y: START.y, vx: 0, vy: 0, ang: -0.6, hp: 5, inv: 0, roll: 0, rcd: 0, swing: 0, sc: 0, mv: false, ph: 0, kx: 0, ky: 0 }, foes: [], drops: [], chests: [], pt: [], fl: [], t: 0, leaving: false, cam: { x: 0, y: 0 }, msg: '', msgT: 0, camps: [] };
-    CAMPS.forEach((c, i) => { S.camps.push({ done: quiet(i), chest: false }); if (!quiet(i)) spawnCamp(S, i); });
+    CAMPS.forEach((c, i) => { S.camps.push({ done: quiet(i), chest: false, rt: 0, missing: [] }); if (!quiet(i)) spawnCamp(S, i); });
     S.bushes = S.lay.bushes;
     return S;
   };
@@ -70,7 +70,8 @@
     if (Math.random() < 0.4) dropAt(S, e.x, e.y, 'berry', 1);
     if (e.k === 'alpha') { const st = Wd.st.forest; if (!st.fang) { st.fang = 1; say(S, 'You earned the Wolf Fang! Your sword hits harder'); api.sfx('perfect'); OG.input.rumble(0.4, 0.7, 260); } }
     S.foes.splice(S.foes.indexOf(e), 1);
-    if (e.camp !== undefined && !S.foes.some((f) => f.camp === e.camp)) { const c = CAMPS[e.camp]; S.camps[e.camp].done = true; S.camps[e.camp].chest = true; S.chests.push({ i: e.camp, x: c.x, y: c.y, open: false }); say(S, c.name + ' cleared! A chest appeared'); api.sfx('chime'); }
+    if (e.camp !== undefined && !e.add) S.camps[e.camp].missing.push(e.k);
+    if (e.camp !== undefined && !S.foes.some((f) => f.camp === e.camp)) { const c = CAMPS[e.camp]; S.camps[e.camp].done = true; if (!quiet(e.camp) && !S.chests.some((q) => q.i === e.camp && !q.open)) { S.chests = S.chests.filter((q) => q.i !== e.camp); S.camps[e.camp].chest = true; S.chests.push({ i: e.camp, x: c.x, y: c.y, open: false }); say(S, c.name + ' cleared! A chest appeared'); api.sfx('chime'); } else say(S, c.name + ' cleared!'); }
   };
   const hurtP = (S, G, api, fx, fy, dmg) => {
     const P = S.P; if (P.inv > 0 || P.roll > 0) return; P.hp -= dmg; P.inv = 1.1; const a = Math.atan2(P.y - fy, P.x - fx); P.kx = Math.cos(a) * 110; P.ky = Math.sin(a) * 110;
@@ -135,7 +136,7 @@
       } else {   // wolf and alpha: stalk, crouch, lunge
         const big = e.k === 'alpha';
         e.stT -= dt;
-        if (big && !e.sum && e.hp <= e.mhp / 2) { e.sum = true; for (let i = 0; i < 2; i++) S.foes.push(Object.assign(foe('fox', e.x + (i ? 16 : -16), e.y + 10), { camp: e.camp })); say(S, 'The Alpha howls! Foxes rush in'); api.sfx('thunder'); }
+        if (big && !e.sum && e.hp <= e.mhp / 2) { e.sum = true; for (let i = 0; i < 2; i++) S.foes.push(Object.assign(foe('fox', e.x + (i ? 16 : -16), e.y + 10), { camp: e.camp, add: true })); say(S, 'The Alpha howls! Foxes rush in'); api.sfx('thunder'); }
         if (e.st === 'idle') { if (aggro) { e.face = Math.atan2(uy, ux); if (dist > 62) { vx = ux * d.sp; vy = uy * d.sp; } else { const sd = Math.sin(e.ph * 0.2) > 0 ? 1 : -1; vx = -uy * sd * d.sp * 0.6; vy = ux * sd * d.sp * 0.6; } if (dist < (big ? 88 : 72) && e.cool <= 0) { e.st = 'wind'; e.stT = big ? 0.55 : 0.5; } } else idleWander(S, e, dt, d); }
         else if (e.st === 'wind') { e.face = Math.atan2(uy, ux); e.cx = ux; e.cy = uy; if (e.stT <= 0) { e.st = 'lunge'; e.stT = big ? 0.42 : 0.34; api.sfx('whoosh'); } }
         else if (e.st === 'lunge') { dmgOn = true; const h = move(S, e, e.cx * (big ? 170 : 150) * dt, e.cy * (big ? 170 : 150) * dt, d.r); if (h || e.stT <= 0) { e.st = 'idle'; e.cool = big ? 1.4 : 1.7; e.stun = big ? 0.5 : 0.7; } }
@@ -145,6 +146,14 @@
       for (const o of S.foes) if (o !== e) { const ox = e.x - o.x, oy = e.y - o.y, od = Math.hypot(ox, oy); if (od > 0 && od < d.r + DEF[o.k].r) { e.x += (ox / od) * 20 * dt; e.y += (oy / od) * 20 * dt; } }
       if ((dmgOn || e.k !== 'boar') && dist < d.r + PR + 1 && e.stun <= 0 && e.cool <= 0.2 || (dmgOn && dist < d.r + PR + 2)) { if (P.inv <= 0 && P.roll <= 0) hurtP(S, G, api, e.x, e.y, 1); if (e.k === 'fox') e.cool = 0.9; }
     }
+    // predators come back: a missing camp member returns every so often while you are away from the camp
+    CAMPS.forEach((c, i) => {
+      const cs = S.camps[i]; if (!cs.missing.length) return;
+      if (Math.hypot(P.x - c.x, P.y - c.y) < 150) { cs.rt = Math.min(cs.rt, 20); return; }
+      cs.rt += dt;
+      if (cs.rt >= (c.alpha ? 240 : 70)) { cs.rt = 0; const k = cs.missing.shift(); const a = Math.random() * TAU; S.foes.push(Object.assign(foe(k, c.x + Math.cos(a) * 12, c.y + Math.sin(a) * 12), { camp: i })); cs.done = false; }
+    });
+    for (const b of S.bushes) if (!b.alive) { b.rg = (b.rg || 0) + dt; if (b.rg > 150 && Math.hypot(b.x - P.x, b.y - P.y) > 40) { b.alive = true; b.rg = 0; } }
     // drops
     for (const o of S.drops.slice()) {
       o.t += dt; if (o.vy < 0) { o.y += o.vy * dt; o.vy += 100 * dt; }

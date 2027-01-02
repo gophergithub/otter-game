@@ -211,3 +211,8 @@ A second new islet with dark pines sits on top of the Hidden Cave. The Deep Fore
 
 ## v0.26.1 - Doors on the caves
 The separate islets are gone. The Slide Mountain and Deep Forest doors now stand on top of the Tide Tunnel and Hidden Cave rock, so you swim up to the sign and press A.
+
+## v0.27 - Bigger slide, forest respawns, smaller resources
+- **Slide Mountain** now has real vertical terrain: steep pink drops that make you fly, gentle climbs that slow you down, rolling hills, launch ramps that fling you over gaps in the ramp, and three full **loops** where the whole world rolls a turn around you. A speed meter and more speed lines show how fast you are going.
+- **Deep Forest**: predators come back. Each camp refills one missing animal about every 70 seconds while you are away (the Alpha Wolf takes 4 minutes), and cut bushes grow back. The camp chests still have their own cooldown, so chest rewards cannot be farmed.
+- **Resources**: icons are smaller, have no dark panel behind them and sit closer to the right edge.
