@@ -154,6 +154,16 @@
       }
     }
   };
+  // the deeper structures are dark inside: only your lantern and glowlight jelly show the way
+  S.front = function (ctx, cam, t, G, o) {
+    for (const s of sites) {
+      if (s.bi < 4) continue;
+      const k = clamp(Math.min(o.x - (s.x0 - 25), (s.x1 + 25) - o.x, o.y - (s.top - 30), (s.base + 6) - o.y) / 30, 0, 1); if (k <= 0) continue;
+      const dark = [0.62, 0.74, 0.85][s.bi - 4] * k, R = OG.lodge.glowR() * 1.15, sx = o.x - cam.x, sy = o.y - cam.y;
+      const g = ctx.createRadialGradient(sx, sy, R * 0.25, sx, sy, R * 1.25); g.addColorStop(0, 'rgba(1,3,14,0)'); g.addColorStop(1, 'rgba(1,3,14,' + dark + ')');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+    }
+  };
   S.dump = () => sites.map((s) => ({ g: s.gates.map((g) => (g.open ? 1 : 0)).join(''), s: s.seen ? 1 : 0 }));
   S.load = (a) => {
     if (!Array.isArray(a)) return;

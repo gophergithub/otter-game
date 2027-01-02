@@ -141,3 +141,10 @@ Coral Labyrinth, The Galleon (a shipwreck with a mast), Crystal Warren, Sunken T
 top, find the levers (A) that open the golden gates, grab the big air bubbles, stay away from the stinging anemones, and
 look for the chests and chisel veins in the dead ends. The big chest is always at the far end. Lever, gate and discovery state is saved (`st`).
 Code: `js/struct.js`; the flattened building sites are `SITES` in `js/art.js`.
+
+## v0.16 - Driftwood lodge, crafting, tougher upgrades
+- The lodge interior is now driftwood boards, rope lashings, seaweed garlands and shells (bleached whale-rib arches with glowing pearls at the top den level), not bricks.
+- New **Craft** tab (lodge menu and Home Raft): **Glowlight Jelly** (a tamed jelly that follows you; lights the Abyss and the dark Warren, Temple and Ice Palace) and **Thermal Charm** (less damage from steam vents, volcanoes and lava).
+- Warren, Temple and Ice Palace are dark inside (darker with depth); light radius comes from the jelly, the Warm Lantern and the nap buff.
+- Costs climb more steeply: upgrade, Home Raft and lodge-piece prices (shells and materials) roughly doubled at higher levels, common materials are scarcer, food respawns slower, material bag cap is 24.
+- Replenishing: plain materials regrow after 35 min, chisel veins after 60 min, chests after 1 hour, food and air bubbles in a few minutes.

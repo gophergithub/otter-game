@@ -146,24 +146,61 @@
 
   // ---------- drawing ----------
   const WALL = [['#1f5a44', '#12392f'], ['#a8794a', '#6e4a2a'], ['#b98a56', '#7a532d'], ['#b9b4a0', '#7c7a6a']];
+  // driftwood planks, rope lashings, hanging seaweed and shells: the den walls (v0.16)
+  function woodWalls(ctx, ox, w, den, t) {
+    const pale = den === 4, RH = 17, rows = Math.ceil(FLOOR / RH);
+    for (let r = 0; r < rows; r++) {
+      const y = r * RH; let x = -((r * 67) % 141);
+      while (x < w) {
+        const len = 120 + ((r * 41 + x * 3) % 110), k = Math.sin((r + 3) * 12.9898 + x * 0.7) * 43758.5, u = k - Math.floor(k);
+        const a = pale ? 206 + u * 26 : 120 + u * 44, g = pale ? 182 + u * 24 : 84 + u * 30, b = pale ? 140 + u * 20 : 50 + u * 20;
+        ctx.fillStyle = 'rgb(' + (a | 0) + ',' + (g | 0) + ',' + (b | 0) + ')'; const x0 = Math.max(0, x), x1 = Math.min(w, x + len - 0.8);
+        if (x1 > x0) { ctx.fillRect(ox + x0, y, x1 - x0, RH - 1); ctx.strokeStyle = 'rgba(60,36,14,0.22)'; ctx.lineWidth = 0.5; for (let gy = 3; gy < RH - 2; gy += 4) { ctx.beginPath(); ctx.moveTo(ox + x0, y + gy + u * 1.5); ctx.bezierCurveTo(ox + x0 + (x1 - x0) * 0.3, y + gy - 1.5, ox + x0 + (x1 - x0) * 0.7, y + gy + 1.5, ox + x1, y + gy); ctx.stroke(); } }
+        if (u > 0.78 && x > 0 && x + len < w) { ctx.strokeStyle = 'rgba(40,24,10,0.45)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.ellipse(ox + x + len * 0.5, y + 8, 2.6, 1.8, 0, 0, TAU); ctx.stroke(); }
+        x += len;
+      }
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.2)'; for (let r = 0; r < rows; r++) ctx.fillRect(ox, r * RH + RH - 1, w, 1);
+    // rope bands with knots
+    for (let x = 46; x < w; x += 92) { ctx.fillStyle = '#c9b27a'; ctx.fillRect(ox + x, 0, 2.6, FLOOR); ctx.fillStyle = '#a8905a'; for (let y = 4; y < FLOOR; y += 9) ctx.fillRect(ox + x - 0.4, y, 3.4, 1.4); }
+    // seaweed garlands and shells
+    for (let x = 20; x < w; x += 58) {
+      ctx.strokeStyle = '#3f8f52'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(ox + x, 8); ctx.quadraticCurveTo(ox + x + 20, 26 + Math.sin(t * 1.3 + x) * 2, ox + x + 40, 8); ctx.stroke();
+      ctx.fillStyle = '#5fbf78'; for (let k = 1; k < 5; k++) { const px = ox + x + k * 8, py = 8 + Math.sin(k * 0.78) * 16; ctx.beginPath(); ctx.ellipse(px, py + 3, 1.6, 4.5, Math.sin(t * 1.6 + k) * 0.25, 0, TAU); ctx.fill(); }
+    }
+    for (let x = 70; x < w - 20; x += 126) {
+      const sy = 96 + ((x * 7) % 3) * 6; ctx.fillStyle = '#ff8a6a'; ctx.beginPath(); for (let k = 0; k < 5; k++) { const a = k * TAU / 5 - 1.57; ctx.lineTo(ox + x + Math.cos(a) * 5, sy + Math.sin(a) * 5); ctx.lineTo(ox + x + Math.cos(a + 0.63) * 2, sy + Math.sin(a + 0.63) * 2); } ctx.fill();
+      ctx.fillStyle = '#fff1d2'; ctx.beginPath(); ctx.arc(ox + x + 22, sy + 8, 3.4, Math.PI, 0); ctx.fill(); ctx.fillRect(ox + x + 18.6, sy + 8, 6.8, 1);
+    }
+    if (pale) {   // bleached whale-rib arches with coral inlay and glowing pearls
+      ctx.strokeStyle = 'rgba(250,240,214,0.85)'; ctx.lineWidth = 3;
+      for (let x = 0; x < w; x += 92) { ctx.beginPath(); ctx.moveTo(ox + x, FLOOR); ctx.quadraticCurveTo(ox + x + 46, -30, ox + x + 92, FLOOR); ctx.stroke(); }
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let x = 46; x < w; x += 92) { const a = 0.5 + 0.2 * Math.sin(t * 2 + x); const gg = ctx.createRadialGradient(ox + x, 24, 0, ox + x, 24, 26); gg.addColorStop(0, 'rgba(190,240,255,' + a + ')'); gg.addColorStop(1, 'rgba(190,240,255,0)'); ctx.fillStyle = gg; ctx.fillRect(ox + x - 26, 0, 52, 52); } ctx.restore();
+    }
+  }
+  function postWood(ctx, x, den, t) {
+    ctx.fillStyle = den === 4 ? '#c8b48a' : '#6e4a26'; ctx.fillRect(x, 0, 8, FLOOR);
+    ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(x + 5.5, 0, 2.5, FLOOR);
+    ctx.fillStyle = '#c9b27a'; for (let y = 16; y < FLOOR; y += 34) ctx.fillRect(x - 0.5, y, 9, 3);
+    ctx.strokeStyle = '#3f8f52'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x + 4, 8); ctx.bezierCurveTo(x - 3, 40, x + 10, 70, x + 2 + Math.sin(t) * 2, 104); ctx.stroke();
+  }
   function lodgeBack(ctx, cam, t, G) {
     const lv = L().lv, den = lv.den, w = R.width('lodge'), ox = -cam.x;
     const g = ctx.createLinearGradient(0, 0, 0, FLOOR); g.addColorStop(0, WALL[den - 1][0]); g.addColorStop(1, WALL[den - 1][1]);
     ctx.fillStyle = g; ctx.fillRect(ox, 0, w, FLOOR);
     ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 0.5;
-    if (den === 4) { for (let y = 0; y < FLOOR; y += 14) { ctx.beginPath(); ctx.moveTo(ox, y); ctx.lineTo(ox + w, y); ctx.stroke(); for (let x = (y / 14) % 2 ? 0 : 14; x < w; x += 28) { ctx.beginPath(); ctx.moveTo(ox + x, y); ctx.lineTo(ox + x, y + 14); ctx.stroke(); } } }
-    else if (den >= 2) for (let x = 0; x < w; x += 12) { ctx.beginPath(); ctx.moveTo(ox + x, 0); ctx.lineTo(ox + x, FLOOR); ctx.stroke(); }
+    if (den >= 2) woodWalls(ctx, ox, w, den, t);
     else { ctx.strokeStyle = '#3c9a60'; ctx.lineWidth = 3.2; for (let x = 6; x < w; x += 22) { ctx.beginPath(); ctx.moveTo(ox + x, FLOOR); ctx.quadraticCurveTo(ox + x + Math.sin(t + x) * 4, 80, ox + x + 4 + Math.sin(t * 0.8 + x) * 5, 6); ctx.stroke(); } }
     if (OG.moves) OG.moves.drawRoom(ctx, cam, t, G, w);
     // round windows onto the sea
-    for (let x = 90; x < w - 40; x += 110) { const wy = 48; ctx.fillStyle = 'rgba(120,205,240,0.6)'; ctx.strokeStyle = den === 4 ? '#7c7a6a' : '#4e321a'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(ox + x, wy, 12, 0, TAU); ctx.fill(); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(ox + x - 12, wy); ctx.lineTo(ox + x + 12, wy); ctx.moveTo(ox + x, wy - 12); ctx.lineTo(ox + x, wy + 12); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(ox + x - 4, wy - 4, 4, 0, TAU); ctx.fill(); }
-    if (den >= 3) { ctx.fillStyle = den === 4 ? '#6a6a5c' : '#6e4a26'; ctx.fillRect(ox, 0, w, 8); for (let x = 20; x < w; x += 70) ctx.fillRect(ox + x, 0, 5, 20); }
+    for (let x = 90; x < w - 40; x += 110) { const wy = 48; ctx.fillStyle = 'rgba(120,205,240,0.6)'; ctx.strokeStyle = '#4e321a'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(ox + x, wy, 12, 0, TAU); ctx.fill(); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(ox + x - 12, wy); ctx.lineTo(ox + x + 12, wy); ctx.moveTo(ox + x, wy - 12); ctx.lineTo(ox + x, wy + 12); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(ox + x - 4, wy - 4, 4, 0, TAU); ctx.fill(); }
+    if (den >= 3) { ctx.fillStyle = den === 4 ? '#8a6a44' : '#6e4a26'; ctx.fillRect(ox, 0, w, 8); for (let x = 20; x < w; x += 70) ctx.fillRect(ox + x, 0, 5, 20); }
     if (den === 4) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const a = 0.25 + 0.08 * Math.sin(t * 2); for (const x of [w * 0.3, w * 0.7]) { const gg = ctx.createRadialGradient(ox + x, 14, 0, ox + x, 14, 40); gg.addColorStop(0, 'rgba(190,240,255,' + a + ')'); gg.addColorStop(1, 'rgba(120,200,255,0)'); ctx.fillStyle = gg; ctx.fillRect(ox + x - 40, 0, 80, 60); } ctx.restore(); }
     // floor
-    const fg = ctx.createLinearGradient(0, FLOOR, 0, VH); fg.addColorStop(0, den === 4 ? '#a7a18c' : '#d9c48f'); fg.addColorStop(1, den === 4 ? '#6c6858' : '#a8905a');
+    const fg = ctx.createLinearGradient(0, FLOOR, 0, VH); fg.addColorStop(0, den === 4 ? '#e2d2a0' : '#d9c48f'); fg.addColorStop(1, den === 4 ? '#b09a62' : '#a8905a');
     ctx.fillStyle = fg; ctx.fillRect(ox, FLOOR, w, VH - FLOOR); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(ox, FLOOR, w, 1.2);
     // pillars at the edges
-    ctx.fillStyle = den === 4 ? '#8d8a78' : '#6e4a26'; ctx.fillRect(ox - 2, 0, 8, FLOOR); ctx.fillRect(ox + w - 6, 0, 8, FLOOR);
+    postWood(ctx, ox - 2, den, t); postWood(ctx, ox + w - 6, den, t);
   }
   function station(ctx, s, cam, t, G) {
     const x = s.x - cam.x, lv = L().lv, den = lv.den;

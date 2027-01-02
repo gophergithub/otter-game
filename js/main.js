@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.15.0';
+  OG.VERSION = '0.16.0';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -63,6 +63,8 @@
     { id: 'pfur', tab: 'mastery', name: 'Pressure Fur', max: 4, cost: [150, 400, 800], req: { id: 'breath', lvl: 6, name: 'Deep Breath' }, desc: ['Less deep-sea pressure on your lungs', 'Much less pressure', 'The abyss feels almost light'] },
     { id: 'sense', tab: 'mastery', name: 'Treasure Sense', max: 4, cost: [90, 220, 500], req: { id: 'pouch', lvl: 3, name: 'Big Pouch' }, desc: ['Chests hold more shells, leaps pay more', 'Even richer chests', 'Treasure finds you!'] },
   ];
+  // v0.16: upgrades cost a good deal more the higher you climb (the deep Breath levels were already steep)
+  UPS.forEach((u) => { u.cost = u.cost.map((c, i) => (u.id === 'breath' && i >= 4 ? c : Math.round(c * (u.id === 'breath' ? 1.6 + 0.3 * i : 1.7 + 0.35 * i)))); });
   OG.UPS = UPS;
   // things you can buy for the Home Raft (shown on the Home page of the raft menu)
   const HOME = [
@@ -70,6 +72,7 @@
     { id: 'care', name: 'Pup Toys', max: 3, cost: [8, 16], desc: ['Happy pups dig up shells faster', 'Pups dig up shells super fast!'] },
     { id: 'raft', name: 'Big Raft', max: 3, cost: [10, 22], desc: ['A hut, more deck and a bigger shell pile', 'Lanterns, bunting and the biggest pile'] },
   ];
+  HOME.forEach((h) => { h.cost = h.cost.map((c, i) => Math.round(c * (2 + 0.6 * i))); });
   const NAP = { dur: [4, 2.6, 1.4], belly: [0.5, 0.8, 1] };
   const PILE_CAP = [4, 8, 12], DIG_SECS = [42, 28, 17];
   const DEPTH = [0, 180, 280, 380, 520, 700, 850, 1000, 1150]; // how deep each Breath level lets you dive
@@ -521,7 +524,7 @@
     pouch: [{ wood: 3 }, { kelp: 4 }, { coral: 4, plank: 2 }], crack: [{ wood: 3 }, { coral: 3 }, { stone: 4 }], net: [{ coral: 2 }, { plank: 3 }, { stone: 3, pearl: 2 }],
     nose: [{ pearl: 2 }, { pearl: 3, coral: 2 }, { pearl: 5, ice: 3 }], toss: [{ wood: 2, kelp: 2 }, { plank: 3 }, { ice: 4 }],
   };
-  const TABS = { mastery: 'Mastery', swim: 'Swim', food: 'Food', home: 'Home', go: 'Travel', build: 'Lodge', style: 'Style' };
+  const TABS = { mastery: 'Mastery', swim: 'Swim', food: 'Food', home: 'Home', go: 'Travel', build: 'Lodge', craft: 'Craft', style: 'Style' };
   OG.TABS = TABS;
   function buildRows() {
     const rs = [], lockOf = (u) => (u.req && G.up[u.req.id] < u.req.lvl ? u.req : null);
@@ -530,11 +533,12 @@
       const um = u && UPMATS[id] && lvl < max ? UPMATS[id][lvl - 1] : null;
       return { id, name, lvl, max, mats: um ? OG.lodge.matRows(um) : [], um, cost: lvl >= max ? 0 : costArr[lvl - 1], desc: lk ? 'Needs ' + lk.name + ' level ' + lk.lvl : lvl >= max ? 'All done!' : descArr[lvl - 1], locked: !!lk };
     };
-    G.pages = G.lodgeMenu ? ['build', 'style'] : G.raftIdx === 0 ? ['swim', 'food', 'mastery', 'home', 'build', 'style', 'go'] : ['swim', 'food', 'mastery', 'go'];
+    G.pages = G.lodgeMenu ? ['build', 'craft', 'style'] : G.raftIdx === 0 ? ['swim', 'food', 'mastery', 'home', 'build', 'craft', 'style', 'go'] : ['swim', 'food', 'mastery', 'go'];
     if (G.page >= G.pages.length || G.page < 0) G.page = 0;
     const pg = G.pages[G.page];
     if (pg === 'swim' || pg === 'food' || pg === 'mastery') UPS.filter((u) => u.tab === pg).forEach((u) => rs.push(row(u.id, u.name, G.up[u.id], u.max, u.cost, u.desc, u)));
     else if (pg === 'build') OG.lodge.rows(G).forEach((r) => rs.push(r));
+    else if (pg === 'craft') OG.lodge.rows(G, true).forEach((r) => rs.push(r));
     else if (pg === 'style') OG.moves.rows(G).forEach((r) => rs.push(r));
     else if (pg === 'home') {
       rs.push({ id: 'feed', name: 'Feed the pups', n: homePupsList().length, desc: homePupsList().length ? 'Give a snack. Happy pups dig up shells!' : 'Bring baby otters home first' });
@@ -907,7 +911,7 @@
         const def = TYPES[it.type], cr = MOVERS[it.type] ? def.r + 2.5 * (G.up.net - 1) : def.r;
         if (Math.abs(o.x - it.x) < cr && Math.abs(o.y - (it.y - 3)) < cr + 2) {
           if (G.pouch.length < G.cap) {
-            G.pouch.push(it.type); it.alive = false; it.respawn = G.t + 160 + Math.random() * 100;
+            G.pouch.push(it.type); it.alive = false; it.respawn = G.t + 240 + Math.random() * 160;
             OG.audio.collect(); inp.rumble(0.2, 0.2, 60); spark(it.x, it.y - 3, 10, '#ffffff', 20);
           } else if (G.fullFlash <= 0) { G.fullFlash = 0.8; OG.audio.full(); }
         }
@@ -1086,6 +1090,7 @@
     OG.art.caveFront(ctx, cam, t);
     OG.art.front(ctx, cam, t);
     OG.abyss.front(ctx, cam, t, G, otter);
+    OG.struct.front(ctx, cam, t, G, otter);
     OG.weather.front(ctx, cam, t);
     }
     if (G.state !== 'title') OG.hud.draw(ctx, G, t);

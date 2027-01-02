@@ -11,7 +11,7 @@
   const rngS = (s) => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
   const E = (ctx, x, y, rx, ry) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); };
 
-  const LX = 265, AQX = 372, BASE = OG.floorY(LX), CAP = 15, RESET = 20 * 60 * 1000, VRESET = 40 * 60 * 1000;
+  const LX = 265, AQX = 372, BASE = OG.floorY(LX), CAP = 24, RESET = 35 * 60 * 1000, VRESET = 60 * 60 * 1000;
   L.LX = LX; L.AQX = AQX; L.BASE = BASE;
 
   // one building material per biome, in biome order
@@ -21,7 +21,7 @@
   ];
   L.MATS = MATS;
   L.mats = {}; MATS.forEach((m) => { L.mats[m.id] = 0; });
-  L.lv = { den: 1, beds: 1, pantry: 1, table: 1, lamp: 1, shop: 1, aqua: 1 };
+  L.lv = { den: 1, beds: 1, pantry: 1, table: 1, lamp: 1, shop: 1, aqua: 1, glow: 1, charm: 1 };
   L.salves = 0; L.salveMax = () => L.lv.shop - 1;
   L.pantry = [];
   L.buff = { t: 0, spd: 1, belly: 1 };
@@ -55,7 +55,21 @@
       { m: { coral: 8, pearl: 4, plank: 6 }, s: 110, need: 3, d: '3 egg nests, room for 5 creatures' },
       { m: { pearl: 8, stone: 6, ice: 5 }, s: 170, need: 4, d: '4 egg nests, room for 7 creatures' }] },
   ];
+  // v0.16: everything costs more the further up you go (materials and shells)
+  PIECES.forEach((p) => p.steps.forEach((st, i) => { const km = 1.4 + 0.22 * i; for (const k in st.m) st.m[k] = Math.round(st.m[k] * km + 1); st.s = Math.round(st.s * (1.8 + 0.35 * i)); }));
+  // crafting for the dark and hot zones
+  PIECES.push(
+    { id: 'glow', name: 'Glowlight Jelly', max: 4, steps: [
+      { m: { pearl: 5, kelp: 6 }, s: 45, need: 2, d: 'Tame a glowing jelly. It lights dark zones (warrens, temples, the abyss)' },
+      { m: { pearl: 9, plank: 6, ice: 5 }, s: 120, need: 3, d: 'A brighter jelly with a wider glow' },
+      { m: { void: 5, pearl: 12, stone: 8 }, s: 320, need: 4, d: 'A radiant jelly that lights up the deep' }] },
+    { id: 'charm', name: 'Thermal Charm', max: 3, steps: [
+      { m: { coral: 10, stone: 8, plank: 5 }, s: 140, need: 3, d: 'Steam vents and lava hurt much less' },
+      { m: { ice: 10, void: 4, stone: 10 }, s: 360, need: 4, d: 'Almost fireproof! Vents and lava barely sting' }] },
+  );
   L.PIECES = PIECES;
+  L.charmMul = () => [1, 0.6, 0.35][L.lv.charm - 1];
+  L.glowR = () => 38 + 22 * (L.lv.glow - 1) + 10 * (L.lv.lamp - 1) + (L.buff.t > 0 ? 24 : 0);
   const PCAP = [0, 3, 6, 9];
   L.pantryCap = () => PCAP[L.lv.pantry - 1];
   L.bedCount = () => [0, 2, 4, 6][L.lv.beds - 1];
@@ -70,7 +84,7 @@
   {
     const r = rngS(601), fy = OG.floorY;
     const flat = (x) => Math.abs(fy(x + 7) - fy(x - 7)) < 8;
-    const COMMON = [7, 7, 5, 4, 0, 0, 0], VEINS = [0, 0, 3, 3, 4, 4, 4];
+    const COMMON = [5, 5, 4, 3, 0, 0, 0], VEINS = [0, 0, 3, 3, 4, 4, 4];
     const spot = (i, k) => {
       const bm = B[i];
       for (let tries = 0; tries < 300; tries++) {
@@ -146,8 +160,9 @@
   };
 
   // ---------- building ----------
-  L.rows = function (G) {
-    return PIECES.map((p) => {
+  const CRAFT = ['glow', 'charm'];
+  L.rows = function (G, craft) {
+    return PIECES.filter((p) => CRAFT.includes(p.id) === !!craft).map((p) => {
       const lvl = L.lv[p.id], max = lvl >= p.max, st = max ? null : p.steps[lvl - 1];
       const mats = st ? Object.keys(st.m).map((id) => ({ id, n: st.m[id], have: L.mats[id] })) : [];
       const lockDen = st && L.lv.den < st.need && p.id !== 'den';
@@ -453,6 +468,8 @@
     else if (id === 'beds') { ctx.fillStyle = '#ffb0c8'; ctx.beginPath(); ctx.roundRect(-5, 0, 10, 4, 1.4); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(-4.4, -2.6, 4.6, 2.8, 1.2); ctx.fill(); ctx.stroke(); }
     else if (id === 'pantry') { ctx.fillStyle = '#8a5f32'; ctx.fillRect(-4.2, -4.6, 8.4, 9.2); ctx.strokeRect(-4.2, -4.6, 8.4, 9.2); ctx.beginPath(); ctx.moveTo(-4.2, -0.4); ctx.lineTo(4.2, -0.4); ctx.stroke(); OG.drawClam(ctx, -1.6, -1.6, 0.4, undefined, true); OG.drawClam(ctx, 1.8, 3.2, 0.4, undefined, true); }
     else if (id === 'table') { ctx.fillStyle = '#efe0b0'; ctx.beginPath(); ctx.roundRect(-5, -3, 10, 6, 0.8); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#c0452e'; ctx.beginPath(); ctx.moveTo(-1.4, -1.4); ctx.lineTo(1.6, 1.4); ctx.moveTo(1.6, -1.4); ctx.lineTo(-1.4, 1.4); ctx.stroke(); }
+    else if (id === 'glow') { const g = ctx.createRadialGradient(0, -1, 0.5, 0, -1, 8); g.addColorStop(0, 'rgba(160,255,230,0.9)'); g.addColorStop(1, 'rgba(90,220,200,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -1, 8, 0, TAU); ctx.fill(); ctx.fillStyle = '#c8fff0'; ctx.beginPath(); ctx.arc(0, -1, 3.6, Math.PI, 0); ctx.fill(); ctx.strokeStyle = '#8af0d8'; for (let k = -2; k <= 2; k += 2) { ctx.beginPath(); ctx.moveTo(k, -1); ctx.lineTo(k * 1.3, 4); ctx.stroke(); } }
+    else if (id === 'charm') { ctx.fillStyle = '#ff8a4a'; ctx.beginPath(); ctx.moveTo(0, -5); ctx.quadraticCurveTo(6, 0, 0, 5); ctx.quadraticCurveTo(-6, 0, 0, -5); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.arc(0, 0.6, 1.8, 0, TAU); ctx.fill(); }
     else { const g = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 7); g.addColorStop(0, 'rgba(255,240,170,0.9)'); g.addColorStop(1, 'rgba(255,200,90,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 7, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffd98a'; ctx.strokeStyle = '#8a5a20'; ctx.beginPath(); ctx.roundRect(-2.6, -3, 5.2, 6, 1.6); ctx.fill(); ctx.stroke(); }
   };
   L.hud = function (ctx, G, t) {

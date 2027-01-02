@@ -99,10 +99,23 @@
   };
 
   // darkness that closes in as you go deeper, lit by your lantern, plus glows on top
+  // the tamed glowlight jelly that follows you
+  A.jelly = function (ctx, cam, t, G, o) {
+    const gl = OG.lodge.lv.glow; if (gl < 2 || G.room) return;
+    const hue = [0, 0, 190, 120, 50, 285][gl], bob = Math.sin(t * 2.2) * 2.5;
+    const x = o.x - o.face * 13 - cam.x + Math.sin(t * 1.3) * 2, y = o.y - 14 - cam.y + bob, s = 0.8 + 0.18 * gl;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const gg = ctx.createRadialGradient(x, y, 0, x, y, 16 * s); gg.addColorStop(0, 'hsla(' + hue + ',100%,75%,0.55)'); gg.addColorStop(1, 'hsla(' + hue + ',100%,60%,0)'); ctx.fillStyle = gg; ctx.fillRect(x - 18 * s, y - 18 * s, 36 * s, 36 * s);
+    ctx.restore();
+    ctx.strokeStyle = 'hsla(' + hue + ',90%,80%,0.7)'; ctx.lineWidth = 0.7;
+    for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(x + k * 1.4 * s, y + 2 * s); ctx.quadraticCurveTo(x + k * 2.2 * s + Math.sin(t * 3 + k) * 1.4, y + 6 * s, x + k * 1.8 * s + Math.sin(t * 2.4 + k * 2) * 2, y + 10 * s); ctx.stroke(); }
+    ctx.fillStyle = 'hsla(' + hue + ',100%,82%,0.9)'; ctx.beginPath(); ctx.ellipse(x, y, 4.2 * s, 3.2 * s, 0, Math.PI, 0); ctx.fill(); ctx.fillRect(x - 4.2 * s, y - 0.2, 8.4 * s, 2.2);
+  };
   A.front = function (ctx, cam, t, G, o) {
+    A.jelly(ctx, cam, t, G, o);
     const cy = cam.y + VH / 2, dark = clamp((cy - 640) / 330, 0, 0.93);
     if (dark <= 0.01) return;
-    const L = OG.lodge, R = 64 + 12 * (L.lv.lamp - 1) + (L.buff.t > 0 ? 24 : 0), sx = o.x - cam.x, sy = o.y - cam.y;
+    const R = OG.lodge.glowR(), sx = o.x - cam.x, sy = o.y - cam.y;
     const g = ctx.createRadialGradient(sx, sy, R * 0.25, sx, sy, R * 1.5);
     g.addColorStop(0, 'rgba(1,3,14,0)'); g.addColorStop(1, 'rgba(1,3,14,' + dark + ')');
     ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
