@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.7.1';
+  OG.VERSION = '0.7.2';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -521,8 +521,11 @@
     if (inp.fsPressed) toggleFs();
     if (inp.mutePressed) toast(OG.audio.toggleMusic() ? 'Music on' : 'Music off');
     if (inp.padEvent) {
-      if (inp.padEvent === 'connected') toast('Controller connected');
-      else { toast('Controller disconnected'); if (G.state === 'play') G.state = 'pause'; }
+      if (inp.padEvent === 'connected') {
+        toast('Controller connected');
+        if (G.padPaused && G.state === 'pause') G.state = 'play';
+        G.padPaused = false;
+      } else { toast('Controller disconnected'); if (G.state === 'play') { G.state = 'pause'; G.padPaused = true; } }
       inp.padEvent = null;
     }
     if (G.toastT > 0) G.toastT -= dt;

@@ -106,7 +106,7 @@
   document.addEventListener('gesturestart', (e) => e.preventDefault());
 
   // ---------- gamepad (standard mapping: Xbox 360/One/Series pads on Chrome) ----------
-  addEventListener('gamepadconnected', () => { inp.padConnected = true; inp.padEvent = 'connected'; });
+  addEventListener('gamepadconnected', () => { inp.padConnected = true; inp.padEvent = 'connected'; prev.length = 0; });
   addEventListener('gamepaddisconnected', () => {
     const still = (navigator.getGamepads ? Array.from(navigator.getGamepads()) : []).some((g) => g && g.connected);
     inp.padConnected = still;
@@ -114,6 +114,8 @@
   });
 
   const prev = [];
+  addEventListener('focus', () => { prev.length = 0; });
+  document.addEventListener('visibilitychange', () => { prev.length = 0; });
   function dz(x, y) {
     const m = Math.hypot(x, y);
     if (m < 0.2) return [0, 0];
@@ -121,16 +123,20 @@
     return [x * s, y * s];
   }
   function pollPad() {
-    const list = navigator.getGamepads ? navigator.getGamepads() : [];
-    let p = null;
-    for (const g of list) if (g && g.connected) { p = g; break; }
-    if (!p) return null;
-    inp.padConnected = true;
-    const now = p.buttons.map((b) => b.pressed || b.value > 0.5);
+    // Look at every connected pad every frame (a reconnected pad can show up at a new index)
+    // and merge them, so a controller that drops out and comes back is picked up again.
+    const list = navigator.getGamepads ? Array.from(navigator.getGamepads()) : [];
+    const pads = list.filter((g) => g && g.connected);
+    if (!pads.length) { if (inp.padConnected) { inp.padConnected = false; prev.length = 0; } return null; }
+    if (!inp.padConnected) { inp.padConnected = true; inp.padEvent = 'connected'; prev.length = 0; }
+    const n = Math.max(...pads.map((g) => g.buttons.length));
+    const now = [];
+    for (let i = 0; i < n; i++) now[i] = pads.some((g) => g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.5));
+    const axis = (i) => pads.reduce((best, g) => (Math.abs(g.axes[i] || 0) > Math.abs(best) ? g.axes[i] : best), 0);
     const edge = (i) => !!(now[i] && !prev[i]);
     const held = (i) => !!now[i];
-    let [x, y] = dz(p.axes[0] || 0, p.axes[1] || 0);
-    const [lx, ly] = dz(p.axes[2] || 0, p.axes[3] || 0);
+    let [x, y] = dz(axis(0), axis(1));
+    const [lx, ly] = dz(axis(2), axis(3));
     if (held(14)) x -= 1; if (held(15)) x += 1; if (held(12)) y -= 1; if (held(13)) y += 1; // d-pad
     const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
     const r = {
@@ -142,7 +148,7 @@
       anyEdge: now.some((v, i) => v && !prev[i]),
       active: Math.hypot(x, y) > 0.05 || now.some(Boolean),
     };
-    for (let i = 0; i < now.length; i++) prev[i] = now[i];
+    for (let i = 0; i < n; i++) prev[i] = now[i];
     return r;
   }
 
