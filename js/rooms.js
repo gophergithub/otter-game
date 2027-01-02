@@ -12,7 +12,9 @@
   R.trans = null; R.nap = null; R.mapOpen = false; R.relT = 0; R.relC = null;
   const L = () => OG.lodge, Eg = () => OG.eggs;
   const lodgeW = () => [290, 370, 450, 530][L().lv.den - 1];
-  R.width = (id) => (id === 'aqua' ? 540 : lodgeW());
+  // the aquarium grows with its level: a lobby with the nests on the left, then the tank
+  const aquaGeom = () => { const lv = L().lv.aqua, n = Eg().slotCount(), tx = Math.max(206, 66 + n * 34 + 22), tw = 300 + 100 * Math.max(0, lv - 2); return { tx, tw, w: tx + tw + 14 }; };
+  R.width = (id) => (id === 'aqua' ? aquaGeom().w : lodgeW());
 
   R.enter = function (id, G, api) { if (R.trans) return; R.trans = { t: 0, id, dir: 'in' }; api.sfx('whoosh'); };
   R.leave = function () { if (!R.trans) R.trans = { t: 0, id: null, dir: 'out' }; };
@@ -28,10 +30,12 @@
     } else {
       st.push({ k: 'door', x: 24, label: 'Go out' });
       for (let i = 0; i < Eg().slotCount(); i++) st.push({ k: 'slot', i, x: 66 + i * 34, label: 'Egg' });
+      const gm = aquaGeom(), Eq = Eg(), rd = Eq.readyCount() + Eq.reefStock();
+      st.push({ k: 'harvest', x: gm.tx + 34, minY: 112, label: rd ? 'Collect all' : 'Collect' }, { k: 'feedall', x: gm.tx + 78, minY: 112, label: 'Feed all' });
     }
     return st;
   }
-  const nearSt = (G) => { let b = null, bd = 17; for (const s of stations(G)) { const d = Math.abs(s.x - R.pos.x); if (d < bd) { bd = d; b = s; } } return b; };
+  const nearSt = (G) => { let b = null, bd = 17; for (const s of stations(G)) { if (s.minY && R.pos.y < s.minY) continue; const d = Math.abs(s.x - R.pos.x); if (d < bd) { bd = d; b = s; } } return b; };
 
   // ---------- update ----------
   R.update = function (dt, inp, G, api) {
@@ -97,9 +101,10 @@
     const Eq = Eg();
     let bc = null, bd = 19; for (const c of Eq.tank) { if (c._x === undefined) continue; const d = Math.hypot(c._x - P.x, c._y - P.y); if (d < bd) { bd = d; bc = c; } }
     if (bc) {
-      const ad = Eq.isAdult(bc), lab = bc.ready > 0 ? 'Collect' : G.pouch.length && Date.now() - bc.fedAt > 60000 ? 'Feed' : ad ? 'Look' : 'Baby';
+      const ad = Eq.isAdult(bc), nm = Eq.SP[bc.sp].name, lab = bc.ready > 0 ? 'Collect ' + nm : G.pouch.length && Date.now() - bc.fedAt > 60000 ? 'Feed ' + nm : ad ? nm : 'Baby ' + nm;
       return { k: 'cre', c: bc, x: bc._x, y: bc._y, label: lab, xlabel: R.relC === bc ? 'Sure?' : 'Release', xact: (G2, api) => { if (R.relC === bc && R.relT > 0) { Eq.release(bc); R.relC = null; api.toast('Released back to the sea'); api.sfx('splash'); api.save(); } else { R.relC = bc; R.relT = 2.4; api.toast('Press again to release it'); } } };
     }
+    if (s && (s.k === 'harvest' || s.k === 'feedall')) return Object.assign({}, s, { y: 128 });
     if (s && s.k === 'slot') { const sl = Eq.slots[s.i]; return Object.assign({}, s, { y: 118, label: sl ? 'Look' : Eq.bag.length ? 'Place egg' : 'Empty nest' }); }
     if (s) return Object.assign({}, s, { y: 110 });
     return null;
@@ -110,6 +115,8 @@
     if (n.k === 'bench') return api.openBuild();
     if (n.k === 'pantry') return L().act({ what: L().pantry.length && !G.pouch.length ? 'take' : 'stock' }, api, G);
     if (n.k === 'hearth') return startNap(G, api);
+    if (n.k === 'harvest') return Eq.collectAll(api);
+    if (n.k === 'feedall') return Eq.feedAll(api, G);
     if (n.k === 'table') { R.mapOpen = true; api.sfx('ui'); return; }
     if (n.k === 'wife') return OG.family.talk(api, G);
     if (n.k === 'garden') return OG.family.harvest(api, G);
@@ -133,12 +140,12 @@
 
   // ---------- aquarium creatures ----------
   function simTank(dt, w) {
-    const Eq = Eg(), t = performance.now() / 1000;
+    const Eq = Eg(), t = performance.now() / 1000, gm = aquaGeom();
     Eq.tank.forEach((c, i) => {
-      if (c._x === undefined) { c._x = 260 + Math.random() * 240; c._y = 40 + Math.random() * 90; c._tx = c._x; c._ty = c._y; c._d = 1; c._ph = Math.random() * TAU; c._w = 0; }
+      if (c._x === undefined) { c._x = gm.tx + 30 + Math.random() * (gm.tw - 60); c._y = 40 + Math.random() * 76; c._tx = c._x; c._ty = c._y; c._d = 1; c._ph = Math.random() * TAU; c._w = 0; }
       c._w -= dt;
-      if (c._w <= 0 || Math.hypot(c._tx - c._x, c._ty - c._y) < 4) { c._tx = 230 + Math.random() * (w - 260); c._ty = 36 + Math.random() * 100; c._w = 3 + Math.random() * 4; }
-      const dx = c._tx - c._x, dy = c._ty - c._y, d = Math.hypot(dx, dy) || 1, sp = Eq.SP[c.sp].bi > 5 ? 15 : 12;
+      if (c._w <= 0 || Math.hypot(c._tx - c._x, c._ty - c._y) < 4) { c._tx = gm.tx + 24 + Math.random() * (gm.tw - 48); c._ty = 36 + Math.random() * 80; c._w = 3 + Math.random() * 4; }
+      const dx = c._tx - c._x, dy = c._ty - c._y, d = Math.hypot(dx, dy) || 1, near = Math.hypot(c._x - R.pos.x, c._y - R.pos.y) < 30, sp = (Eq.SP[c.sp].bi > 5 ? 15 : 12) * (near ? 0.3 : 1);
       c._x += (dx / d) * sp * dt; c._y += (dy / d) * sp * dt; if (Math.abs(dx) > 2) c._d = dx > 0 ? 1 : -1;
     });
   }
@@ -254,6 +261,13 @@
       for (let k = 0; k < kids; k++) OG.family.drawOtter(ctx, x - 9 + k * 9, 141 + Math.sin(t * 2 + k * 1.7) * 2, 1, t + k, 0.5, false);
       if (!kids) OG.hud._h.text(ctx, 'empty', x, 152, 4.2, 'rgba(255,255,255,0.6)', 'center');
       if (n) { ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.beginPath(); ctx.arc(x, 124 + Math.sin(t * 4) * 1.2, 5.4, 0, TAU); ctx.fill(); OG.hud._h.text(ctx, '' + n, x, 124.5 + Math.sin(t * 4) * 1.2, 4.6, '#a06a10', 'center'); }
+    } else if (s.k === 'harvest' || s.k === 'feedall') {
+      const hv = s.k === 'harvest', Eq = Eg(), n = hv ? Eq.readyCount() + Eq.reefStock() : G.pouch.length;
+      ctx.fillStyle = '#6a4a28'; ctx.strokeStyle = '#3a2610'; ctx.lineWidth = 0.6; ctx.fillRect(x - 1, 128, 2, 24); ctx.beginPath(); ctx.roundRect(x - 17, 118, 34, 12, 2); ctx.fill(); ctx.stroke();
+      OG.hud._h.text(ctx, hv ? 'COLLECT ALL' : 'FEED ALL', x, 124.4, 4.2, '#fff4cf', 'center');
+      ctx.fillStyle = hv ? '#c9a45a' : '#d0706a'; ctx.strokeStyle = '#3a2610'; ctx.beginPath(); ctx.ellipse(x, 152, 11, 5, 0, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.25)'; for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(x + k * 4, 149); ctx.lineTo(x + k * 4.4, 156); ctx.stroke(); }
+      if (n) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(x + 15, 112 + Math.sin(t * 4) * 1.2, 5, 0, TAU); ctx.fill(); OG.hud._h.text(ctx, '' + n, x + 15, 112.4 + Math.sin(t * 4) * 1.2, 4.6, hv ? '#a06a10' : '#a03a3a', 'center'); }
     } else if (s.k === 'slot') {
       const sl = Eg().slots[s.i];
       ctx.fillStyle = '#6a4a28'; ctx.strokeStyle = '#3a2610'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.roundRect(x - 13, 124, 26, 6, 2); ctx.fill(); ctx.stroke();
@@ -278,15 +292,15 @@
     if (!hp.length) OG.hud._h.text(ctx, 'Bring baby otters home!', info.x0 + 45 - cam.x, 130, 4.6, 'rgba(255,255,255,0.6)', 'center');
   }
   function aquaBack(ctx, cam, t, G) {
-    const w = 540, ox = -cam.x, Eq = Eg();
+    const gm = aquaGeom(), w = gm.w, ox = -cam.x, Eq = Eg();
     let g = ctx.createLinearGradient(0, 0, 0, FLOOR); g.addColorStop(0, '#1d4a68'); g.addColorStop(1, '#0c2a44'); ctx.fillStyle = g; ctx.fillRect(ox, 0, w, FLOOR);
     // the big tank
-    const tx = ox + 206, tw = 314;
+    const tx = ox + gm.tx, tw = gm.tw;
     g = ctx.createLinearGradient(0, 14, 0, FLOOR); g.addColorStop(0, '#5fd0ee'); g.addColorStop(0.5, '#2a9fd0'); g.addColorStop(1, '#125a90'); ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(tx, 14, tw, FLOOR - 14, 12); ctx.fill();
     ctx.save(); ctx.beginPath(); ctx.roundRect(tx, 14, tw, FLOOR - 14, 12); ctx.clip();
-    ctx.globalAlpha = 0.16; ctx.fillStyle = '#fff'; for (let k = 0; k < 5; k++) { const rx = tx + 30 + k * 62 + Math.sin(t * 0.4 + k) * 8; ctx.beginPath(); ctx.moveTo(rx, 14); ctx.lineTo(rx + 22, 14); ctx.lineTo(rx + 52, FLOOR); ctx.lineTo(rx + 6, FLOOR); ctx.closePath(); ctx.fill(); } ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.16; ctx.fillStyle = '#fff'; for (let k = 0; k < Math.floor(tw / 62); k++) { const rx = tx + 30 + k * 62 + Math.sin(t * 0.4 + k) * 8; ctx.beginPath(); ctx.moveTo(rx, 14); ctx.lineTo(rx + 22, 14); ctx.lineTo(rx + 52, FLOOR); ctx.lineTo(rx + 6, FLOOR); ctx.closePath(); ctx.fill(); } ctx.globalAlpha = 1;
     ctx.fillStyle = '#d9c48f'; ctx.fillRect(tx, FLOOR - 12, tw, 14);
-    const cols = ['#ff7fa6', '#ffb14a', '#5fe0c0', '#c48aff']; for (let k = 0; k < 10; k++) { const cx = tx + 16 + k * 31; ctx.strokeStyle = cols[k % 4]; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx, FLOOR - 10); ctx.quadraticCurveTo(cx + Math.sin(t + k) * 3, FLOOR - 24, cx + (k % 2 ? 6 : -6), FLOOR - 32 - (k % 3) * 6); ctx.stroke(); }
+    const cols = ['#ff7fa6', '#ffb14a', '#5fe0c0', '#c48aff']; for (let k = 0; k < Math.floor(tw / 31); k++) { const cx = tx + 16 + k * 31; ctx.strokeStyle = cols[k % 4]; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx, FLOOR - 10); ctx.quadraticCurveTo(cx + Math.sin(t + k) * 3, FLOOR - 24, cx + (k % 2 ? 6 : -6), FLOOR - 32 - (k % 3) * 6); ctx.stroke(); }
     ctx.restore();
     ctx.strokeStyle = '#c9d8e2'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.roundRect(tx, 14, tw, FLOOR - 14, 12); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(tx + 14, 24); ctx.lineTo(tx + 14, 70); ctx.stroke();
     // floor + left wall
@@ -305,6 +319,11 @@
     const Eq = Eg(), now = Date.now();
     for (const c of Eq.tank) {
       if (c._x === undefined) continue; const s = Eq.SP[c.sp], ad = Eq.isAdult(c), sx = c._x - cam.x, sy = c._y + Math.sin(t * 1.3 + c._ph) * 1.5;
+      if (G.rnear && G.rnear.c === c) {
+        ctx.strokeStyle = 'rgba(255,244,160,0.85)'; ctx.lineWidth = 0.8; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.ellipse(sx, sy + 1, 14, 10, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+        const mins = Math.max(1, Math.ceil(((ad ? c.next : c.adultAt) - now) / 60000)), tx2 = s.name + (c.ready > 0 ? ': gift ready!' : ad ? ': next gift in ' + mins + ' min' : ' (baby): grown up in ' + mins + ' min');
+        OG.hud._h.panel(ctx, sx - 2 - tx2.length * 1.55, sy + 13, tx2.length * 3.1 + 4, 9); OG.hud._h.text(ctx, tx2, sx, sy + 18, 4, '#fff', 'center');
+      }
       ctx.save(); ctx.translate(sx, sy); const sc = s.sc * (ad ? 1 : 0.62); ctx.scale(sc, sc);
       s.draw(ctx, 0, 0, c._d, t, c._ph, 1); ctx.restore();
       if (c.ready > 0) { const b = Math.sin(t * 4 + c._ph) * 1.2; ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(sx, sy - 15 + b, 4.4, 0, TAU); ctx.fill(); OG.lodge.icon(ctx, OG.lodge.MATS[s.prod].id, sx, sy - 15 + b, 0.75); OG.hud._h.text(ctx, 'x' + c.ready * s.n, sx + 7, sy - 10 + b, 4, '#fff4c0', 'left'); }
@@ -341,7 +360,10 @@
     const P = R.pos, sx = P.x - cam.x, sy = P.y + (R.nap ? Math.sin(t * 1.5) * 0.6 : 0);
     OG.drawOtter(ctx, { x: sx, y: sy, face: P.face, tilt: R.nap ? 0.2 : P.tilt, phase: P.anim, flip: R.nap ? 1 : 0, moving: P.moving, shiver: G.belly < 0.2, t });
     const n = G.rnear; if (n && !R.nap && !R.mapOpen) prompt(ctx, n.x - cam.x, Math.min(n.y, P.y) - 22, G, n.label, t);
-    if (G.room === 'aqua' && Eg().bag.length) OG.hud._h.text(ctx, 'Eggs in your basket: ' + Eg().bag.length, VW / 2, 172, 4.8, '#fff4cf', 'center');
+    if (G.room === 'aqua') {
+      const Eq = Eg(), h = OG.hud._h, ln = 'Tank ' + Eq.tank.length + '/' + Eq.tankCap() + '   Nests ' + Eq.slots.filter(Boolean).length + '/' + Eq.slotCount() + '   Eggs carried ' + Eq.bag.length + '   Ready ' + Eq.readyCount() + (Eq.reefStock() ? '   Reef bed ' + Eq.reefStock() : '');
+      h.panel(ctx, VW / 2 - 104, 160, 208, 13); h.text(ctx, ln, VW / 2, 166.6, 4.6, '#fff4cf', 'center');
+    }
     if (R.mapOpen) mapPanel(ctx, G, t);
   };
   R.overlay = function (ctx) { if (!R.trans) return; const a = Math.sin(Math.PI * clamp(R.trans.t / 0.6, 0, 1)); ctx.fillStyle = 'rgba(6,24,40,' + clamp(a * 1.3, 0, 1) + ')'; ctx.fillRect(0, 0, VW, VH); };

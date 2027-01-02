@@ -50,10 +50,12 @@
       { m: { wood: 6, plank: 4, coral: 3 }, s: 40, need: 2, d: 'Wider chisel zone. Makes kelp salves that heal you' },
       { m: { plank: 6, pearl: 3, stone: 3 }, s: 80, need: 3, d: 'Even wider chisel zone. 2 salves' },
       { m: { stone: 6, ice: 5, pearl: 5 }, s: 140, need: 4, d: 'Master chiseller! 3 salves and bonus pieces' }] },
-    { id: 'aqua', name: 'Aquarium', max: 4, steps: [
-      { m: { wood: 6, plank: 5, coral: 5 }, s: 60, need: 2, d: 'Build the Aquarium! 2 egg nests, room for 3 creatures' },
-      { m: { coral: 8, pearl: 4, plank: 6 }, s: 110, need: 3, d: '3 egg nests, room for 5 creatures' },
-      { m: { pearl: 8, stone: 6, ice: 5 }, s: 170, need: 4, d: '4 egg nests, room for 7 creatures' }] },
+    { id: 'aqua', name: 'Aquarium', max: 6, steps: [
+      { m: { wood: 6, plank: 5, coral: 5 }, s: 60, need: 2, d: 'Build the Aquarium! 2 egg nests, room for 4 creatures' },
+      { m: { coral: 8, pearl: 4, plank: 6 }, s: 110, need: 3, d: '3 nests, room for 7. Gifts +25%, and a reef bed grows materials' },
+      { m: { pearl: 8, stone: 6, ice: 5 }, s: 170, need: 4, d: '4 nests, room for 10. Gifts +50%, faster reef bed' },
+      { m: { coral: 6, pearl: 5, stone: 4, ice: 3 }, s: 90, need: 4, d: 'Grand Aquarium: 5 nests, room for 14. Gifts +75%' },
+      { m: { pearl: 6, ice: 4, stone: 5, void: 2 }, s: 150, need: 4, d: 'Ocean Hall: 6 nests, room for 18. Gifts x2!' }] },
   ];
   // v0.16: everything costs more the further up you go (materials and shells)
   PIECES.forEach((p) => p.steps.forEach((st, i) => { const km = 1.4 + 0.22 * i; for (const k in st.m) st.m[k] = Math.round(st.m[k] * km + 1); st.s = Math.round(st.s * (1.8 + 0.35 * i)); }));

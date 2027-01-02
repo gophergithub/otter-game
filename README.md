@@ -158,3 +158,8 @@ Code: `js/struct.js`; the flattened building sites are `SITES` in `js/art.js`.
 ## v0.17.1
 - Refill timers now count minutes of actual play (lodge and raft menus count, being away does not): chests 30 min, plain materials 40 min, veins 75 min.
 - **Materials legend:** press L (keyboard) or D-pad up (Xbox pad) to see where each material is found, with a world strip showing every vein or pickup (bright = ready, dim = taken) and where you are.
+
+## v0.18 - Aquarium
+- Aquarium now has 6 levels: room for 4 / 7 / 10 / 14 / 18 creatures and 2-6 nests; the tank gets physically wider with each level.
+- Bigger aquariums make more resources: each creature's gift is +25% per level above the first, gifts arrive up to 8% faster per level, and from level 3 a **reef bed** grows extra materials (of the kinds your grown-up creatures make).
+- **Collect all** and **Feed all** signs on the tank floor handle everything in one press. A status strip shows tank, nests, eggs and ready gifts, and the creature you are next to gets a highlight ring with its name and timer. Creatures slow down when you swim near them.

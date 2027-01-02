@@ -83,14 +83,45 @@
   Eg.slots = [];         // incubators: {sp, at}
   Eg.tank = [];          // creatures living in the aquarium
   Eg.cap = () => 3;
-  Eg.slotCount = () => [0, 0, 2, 3, 4][OG.lodge.lv.aqua] || 0;
-  Eg.tankCap = () => [0, 0, 3, 5, 7][OG.lodge.lv.aqua] || 0;
+  Eg.slotCount = () => [0, 0, 2, 3, 4, 5, 6][OG.lodge.lv.aqua] || 0;
+  Eg.tankCap = () => [0, 0, 4, 7, 10, 14, 18][OG.lodge.lv.aqua] || 0;
+  Eg.yieldMul = () => 1 + 0.25 * Math.max(0, OG.lodge.lv.aqua - 2);   // bigger aquariums give more per gift
+  Eg.speedMul = () => 1 + 0.08 * Math.max(0, OG.lodge.lv.aqua - 2);
+  Eg.readyCap = () => 3 + (OG.lodge.lv.aqua >= 5 ? 1 : 0) + (OG.lodge.lv.aqua >= 6 ? 1 : 0);
+  // the reef bed (aquarium level 3+): grows a material of each kind your grown-up creatures make
+  const reefInt = () => [0, 0, 0, 22, 15, 11, 8][OG.lodge.lv.aqua] * MIN;
+  Eg.reefAt = Date.now();
+  Eg.reefStock = () => { const iv = reefInt(); return iv && Eg.tank.length ? Math.min(6, Math.floor((Date.now() - Eg.reefAt) / iv)) : 0; };
+  Eg.readyCount = () => Eg.tank.reduce((a, c) => a + (c.ready > 0 ? 1 : 0), 0);
+  Eg.collectAll = function (api) {
+    const L = OG.lodge, got = {}; let n = 0;
+    for (const c of Eg.tank) {
+      if (c.ready <= 0) continue; const s = SP[c.sp], id = L.MATS[s.prod].id, want = Math.max(1, Math.round(c.ready * s.n * Eg.yieldMul())), add = Math.min(want, 24 - L.mats[id]);
+      if (add <= 0) continue; L.mats[id] += add; c.ready = 0; got[id] = (got[id] || 0) + add; n++;
+    }
+    const rs = Eg.reefStock();
+    if (rs) {
+      const pool = [...new Set(Eg.tank.filter((c) => Eg.isAdult(c)).map((c) => SP[c.sp].prod))]; if (!pool.length) pool.push(1);
+      for (let k = 0; k < rs; k++) { const m = L.MATS[pool[Math.floor(Math.random() * pool.length)]].id; if (L.mats[m] < 24) { L.mats[m]++; got[m] = (got[m] || 0) + 1; } }
+      Eg.reefAt = Date.now();
+    }
+    const txt = Object.keys(got).map((k) => got[k] + ' ' + L.MATS.find((q) => q.id === k).name).join(', ');
+    if (txt) { api.toast('Collected ' + txt); api.sfx('collect'); api.save(); } else api.toast(Eg.tank.length ? 'Nothing ready yet' : 'The tank is empty');
+    return !!txt;
+  };
+  Eg.feedAll = function (api, G) {
+    let fed = 0;
+    for (const c of Eg.tank) { if (!G.pouch.length) break; if (Date.now() - c.fedAt < 60000) continue; const rank = api.takeSnack(); if (rank >= 0 && Eg.feed(c, rank)) fed++; }
+    if (fed) { api.toast('Fed ' + fed + (fed > 1 ? ' creatures' : ' creature') + '. They perk up!'); api.sfx('eat'); api.save(); } else api.toast(G.pouch.length ? 'Everyone has eaten recently' : 'Bring snacks to feed the tank');
+    return fed > 0;
+  };
   const present = (n) => { if (n.got === epochNow()) return false; if (n.k === 0 && !Eg.first[n.sp]) return true; return hash(n.id, epochNow()) % 100 < SP[n.sp].p; };
   Eg.present = present;
 
-  Eg.dump = () => ({ bag: Eg.bag, known: Eg.known, first: Eg.first, nests: nests.filter((n) => n.got >= 0).map((n) => [n.id, n.got]), slots: Eg.slots, tank: Eg.tank.map((c) => ({ sp: c.sp, t0: c.t0, adultAt: c.adultAt, next: c.next, ready: c.ready, fedAt: c.fedAt })) });
+  Eg.dump = () => ({ reefAt: Eg.reefAt, bag: Eg.bag, known: Eg.known, first: Eg.first, nests: nests.filter((n) => n.got >= 0).map((n) => [n.id, n.got]), slots: Eg.slots, tank: Eg.tank.map((c) => ({ sp: c.sp, t0: c.t0, adultAt: c.adultAt, next: c.next, ready: c.ready, fedAt: c.fedAt })) });
   Eg.load = (d) => {
     if (!d) return;
+    if (typeof d.reefAt === 'number') Eg.reefAt = d.reefAt;
     if (Array.isArray(d.bag)) Eg.bag = d.bag.filter((x) => SP[x]).slice(0, 6);
     if (d.known) Eg.known = d.known; if (d.first) Eg.first = d.first;
     (d.nests || []).forEach((e) => { const n = nests[e[0]]; if (n) n.got = e[1]; });
@@ -109,9 +140,9 @@
   };
   Eg.collect = function (c, api) {
     if (c.ready <= 0) return false;
-    const s = SP[c.sp], n = c.ready * s.n; c.ready = 0;
-    const L = OG.lodge, id = L.MATS[s.prod].id, add = Math.min(n, 15 - L.mats[id]);
-    if (add <= 0) { api.toast('That bag is full!'); c.ready = Math.ceil(n / s.n); return false; }
+    const s = SP[c.sp], n = Math.max(1, Math.round(c.ready * s.n * Eg.yieldMul())); c.ready = 0;
+    const L = OG.lodge, id = L.MATS[s.prod].id, add = Math.min(n, 24 - L.mats[id]);
+    if (add <= 0) { api.toast('That bag is full!'); c.ready = Math.max(1, Math.ceil(n / s.n / Eg.yieldMul())); return false; }
     L.mats[id] += add; api.toast('+' + add + ' ' + L.MATS[s.prod].name + ' from your ' + s.name);
     return true;
   };
@@ -141,8 +172,9 @@
     });
     for (const c of Eg.tank) {
       if (now < c.adultAt) continue; const s = SP[c.sp];
-      while (c.ready < 3 && now >= c.next) { c.ready++; c.next += s.every; }
-      if (c.ready >= 3 && now >= c.next) c.next = now + s.every;
+      const rc = Eg.readyCap(), ev = s.every / Eg.speedMul();
+      while (c.ready < rc && now >= c.next) { c.ready++; c.next += ev; }
+      if (c.ready >= rc && now >= c.next) c.next = now + ev;
     }
   };
 
