@@ -62,7 +62,7 @@
   const nests = [];
   {
     const fy = OG.floorY;
-    const flat = (bi, f) => { const bm = B[bi]; for (let d = 0; d < 400; d += 6) for (const sg of [1, -1]) { const x = bm.x0 + (bm.x1 - bm.x0) * f + sg * d; if (x < bm.x0 + 60 || x > bm.x1 - 60 || OG.nearCave(x) || OG.nearTrench(x, 40) || OG.RAFTS.some((rx) => Math.abs(rx - x) < 60) || Math.abs(fy(x + 8) - fy(x - 8)) > 8) continue; return { x, y: fy(x) - 6 }; } return null; };
+    const flat = (bi, f) => { const bm = B[bi]; for (let d = 0; d < 1400; d += 6) for (const sg of [1, -1]) { const x = bm.x0 + (bm.x1 - bm.x0) * f + sg * d; if (x < bm.x0 + 60 || x > bm.x1 - 60 || OG.nearCave(x) || OG.nearTrench(x, 40) || OG.RAFTS.some((rx) => Math.abs(rx - x) < 60) || Math.abs(fy(x + 8) - fy(x - 8)) > 8) continue; return { x, y: fy(x) - 6 }; } return null; };
     const cave = (bi, k) => { const cs = OG.caves.filter((c) => B.indexOf(OG.biomeAt(c.x0 + 5)) === bi), c = cs[Math.min(k, cs.length - 1)]; if (!c) return flat(bi, 0.5); const x = (c.x0 + c.x1) / 2 + (k ? 70 : -70); return { x, y: fy(x) - 6 }; };
     const trench = (bi) => { const tr = OG.TRENCHES[bi]; const x = tr.c + (tr.ab ? 80 : 16); return { x, y: fy(x) - 6 }; };
     const volc = (bi, sg) => { const v = OG.danger.volcanoes.find((q) => q.bi === bi); if (!v) return flat(bi, 0.6); const x = v.x + sg * 78; return { x, y: fy(x) - 6 }; };

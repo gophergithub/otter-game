@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.14.0';
+  OG.VERSION = '0.15.0';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -96,9 +96,10 @@
     try { if (!old && sv && sv.shore) OG.shore.load(sv.shore); } catch (_) {}
     try { if (!old && sv && sv.eg) OG.eggs.load(sv.eg); } catch (_) {}
     try { if (!old && sv && sv.mv) OG.moves.load(sv.mv); } catch (_) {}
+    try { if (!old && sv && sv.st) OG.struct.load(sv.st); } catch (_) {}
   } catch (_) {}
   applyUps();
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up, home: G.home, pile: G.pile, pups: G.pups.map((p) => (p.st === 2 ? 2 : 0)), chests: OG.chests.filter((c) => c.open).map((c) => c.id), chestT: OG.chests.reduce((m, c) => { if (c.open) m[c.id] = c.at || Date.now(); return m; }, {}), rafts: G.visited.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), ex: OG.extras.dump(), lodge: OG.lodge.dump(), shore: OG.shore.dump(), eg: OG.eggs.dump(), mv: OG.moves.dump() })); } catch (_) {} }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up, home: G.home, pile: G.pile, pups: G.pups.map((p) => (p.st === 2 ? 2 : 0)), chests: OG.chests.filter((c) => c.open).map((c) => c.id), chestT: OG.chests.reduce((m, c) => { if (c.open) m[c.id] = c.at || Date.now(); return m; }, {}), rafts: G.visited.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), ex: OG.extras.dump(), lodge: OG.lodge.dump(), shore: OG.shore.dump(), eg: OG.eggs.dump(), mv: OG.moves.dump(), st: OG.struct.dump() })); } catch (_) {} }
   const toast = (s) => { G.toast = s; G.toastT = 2.6; };
 
   const MAXV = 62, BOOST = 1.7, BREATH_SECS = 32;
@@ -721,8 +722,8 @@
     G.inLodge = playing && !G.nearRaft && !crack.active && OG.lodge.inside(o);
     if (G.padPaused && G.state !== 'pause') G.padPaused = false;
     if (G.xnear && G.xnear.kind === 'pal' && G.xnear.ref.friend && o.y <= SURF + 4 && G.pouch.length) G.xnear = null;   // keep A for cracking shells
-    G.lnear = playing && !G.nearRaft && !crack.active && !G.nap && !chz && !G.air && !G.xnear ? OG.lodge.nearest(o, G) : null;
-    if (G.lnear) { G.actLabel = G.lnear.what === 'build' ? 'Build' : G.lnear.what === 'chisel' ? 'Chisel' : G.lnear.what.indexOf('enter') === 0 ? 'Enter' : G.lnear.what === 'stock' ? 'Stock' : 'Take'; G.actDim = false; G.throwLabel = 'Nap'; if (inp.actionPressed) { OG.lodge.act(G.lnear, xapi, G); inp.actionPressed = false; } }
+    G.lnear = playing && !G.nearRaft && !crack.active && !G.nap && !chz && !G.air && !G.xnear ? (OG.lodge.nearest(o, G) || OG.struct.nearest(o)) : null;
+    if (G.lnear) { G.actLabel = G.lnear.what === 'build' ? 'Build' : G.lnear.what === 'chisel' ? 'Chisel' : G.lnear.what === 'lever' ? 'Pull' : G.lnear.what.indexOf('enter') === 0 ? 'Enter' : G.lnear.what === 'stock' ? 'Stock' : 'Take'; G.actDim = false; G.throwLabel = 'Nap'; if (inp.actionPressed) { OG.lodge.act(G.lnear, xapi, G); inp.actionPressed = false; } }
     if (G.xnear) { G.actLabel = G.xnear.kind === 'pal' ? 'Say hi' : 'Dig!'; G.actDim = false; if (inp.actionPressed) { OG.extras.act(G.xnear, xapi, G, o); inp.actionPressed = false; } }
     if (!G.nearRaft && !G.inLodge && G.nap) G.nap = null;
     if (playing && G.nearRaft && !crack.active && !G.nap && !chz && inp.actionPressed) { G.lodgeMenu = false; G.state = 'shop'; G.navPrev = 0; G.navX = 0; G.page = 0; G.sel = 0; G.rows = buildRows(); G.toastT = 0; G.bannerT = 0; OG.audio.ui(); return; }
@@ -783,6 +784,7 @@
         if (o.y - (top - 6) < rb + 9 - o.y) { o.y = top - 6; if (o.vy > 0) o.vy = 0; } else { o.y = rb + 9; if (o.vy < 0) o.vy = 0; }
       }
     }
+    if (!G.air && !G.onLand && !G.inLodge) OG.struct.collide(o);
     if (crack.active || G.nap) { o.vx = o.vy = 0; o.y += (SURF - 2.5 - o.y) * Math.min(1, dt * 6); }
     if ((prevY > SURF) !== (o.y > SURF) && Math.abs(o.vy) > 14) {
       droplets(o.x, SURF - 1, 14); OG.audio.splash(); inp.rumble(0.15, 0.1, 60);
@@ -799,6 +801,7 @@
     OG.lodge.update(dt, o, G, xapi, playing);
     OG.danger.update(dt, o, G, xapi, playing);
     OG.abyss.update(dt, o, G, xapi, playing);
+    OG.struct.update(dt, o, G, xapi, playing);
     OG.weather.update(dt, o, G, xapi, playing);
     OG.shore.update(dt, o, G, xapi, playing);
     updateWorldLife(dt, playing);
@@ -1067,6 +1070,7 @@
     drawWorldThings(t);
     OG.lodge.draw(ctx, cam, t, G);
     OG.moves.drawWorld(ctx, cam, t, G);
+    OG.struct.draw(ctx, cam, t, G);
     OG.eggs.draw(ctx, cam, t, G);
     OG.danger.draw(ctx, cam, t, G);
     OG.abyss.draw(ctx, cam, t, G);

@@ -134,3 +134,10 @@ and in `js/main.js` so the iPad Home Screen app picks up new files.
 - **Void Crystal** is a new material that only grows in the Abyss. Chisel it, then spend it on Deep Breath 7 and 8 and on the best Mastery upgrades.
 - **Mastery page** (raft menu): Sprint Tail (dash), Echo Tuning (sonar), Pump Muscles (super launch), Rock Paws (chisel), Pressure Fur (less abyss pressure) and Treasure Sense (richer chests). Each needs an older upgrade first.
 - **Three new abyss creatures** for the Aquarium: Anglerfish, Vampire Squid and Ghost Dragonfish. They are very rare and make Void Crystal.
+
+## v0.15 - Explorable structures
+Seven generated mazes now sit in the seabed, one per biome and bigger and trickier the deeper you go: Tidepool Grotto, Kelp Hollow,
+Coral Labyrinth, The Galleon (a shipwreck with a mast), Crystal Warren, Sunken Temple and Ice Palace. Swim in through the opening at the
+top, find the levers (A) that open the golden gates, grab the big air bubbles, stay away from the stinging anemones, and
+look for the chests and chisel veins in the dead ends. The big chest is always at the far end. Lever, gate and discovery state is saved (`st`).
+Code: `js/struct.js`; the flattened building sites are `SITES` in `js/art.js`.

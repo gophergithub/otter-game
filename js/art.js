@@ -64,6 +64,14 @@
     { id: 'glacier', c: 14380, wb: 60, ww: 115, d: 165, ab: { tier: 3, bottom: 1135, wb: 26, ww: 44, name: 'Abyss III' } },
   ];
   OG.TRENCHES = TRENCHES;
+  // explorable structures sit on flattened ground (mazes of 3-cell blocks, 16 units per cell); js/struct.js builds them
+  const SITES = [
+    { id: 'grotto', x0: 1150, cw: 4, ch: 1, bi: 0 }, { id: 'hollow', x0: 3500, cw: 6, ch: 2, bi: 1 }, { id: 'labyrinth', x0: 5385, cw: 5, ch: 4, bi: 2 },
+    { id: 'galleon', x0: 7255, cw: 5, ch: 3, bi: 3 }, { id: 'warren', x0: 9060, cw: 9, ch: 4, bi: 4 }, { id: 'temple', x0: 11950, cw: 14, ch: 4, bi: 5 },
+    { id: 'palace', x0: 12990, cw: 18, ch: 4, bi: 6 },
+  ];
+  SITES.forEach((s) => { s.W = 3 * s.cw + 1; s.H = 3 * s.ch + 1; s.x1 = s.x0 + s.W * 16; s.base = BIOMES[s.bi].floor + 3; });
+  OG.SITES = SITES;
   const caves = [
     { id: 'tide', x0: 1380, x1: 1700, hp: 56, T: 60, hue: 195, haz: 'puffer', n: 1, name: 'Tide Tunnel' },
     { id: 'kelp', x0: 3100, x1: 3460, hp: 54, T: 70, hue: 150, haz: 'eel', n: 1, name: 'Hidden Cave' },
@@ -75,7 +83,7 @@
   ];
   OG.caves = caves;
   OG.caveAt = (x) => { for (const c of caves) if (x > c.x0 && x < c.x1) return c; return null; };
-  const nearCave = (x) => caves.some((c) => x > c.x0 - 30 && x < c.x1 + 30);
+  const nearCave = (x) => caves.some((c) => x > c.x0 - 30 && x < c.x1 + 30) || SITES.some((s) => x > s.x0 - 45 && x < s.x1 + 45);
   OG.nearCave = nearCave;
   const nearTrench = (x, pad) => TRENCHES.some((tr) => Math.abs(x - tr.c) < tr.wb + tr.ww + (pad || 0));
   OG.nearTrench = nearTrench;
@@ -87,6 +95,7 @@
     y += Math.sin(x * 0.021) * 5 + Math.sin(x * 0.057 + 1.3) * 3 + Math.sin(x * 0.0061 + 0.7) * 9;
     for (const tr of TRENCHES) { const k = 1 - smooth(clamp((Math.abs(x - tr.c) - tr.wb) / tr.ww, 0, 1)); y += tr.d * k; }
     for (const c of caves) { const e = smooth(clamp(Math.min(x - c.x0, c.x1 - x) / 60, 0, 1)); y += e * (Math.sin(x * 0.045 + c.x0) * 7 + Math.sin(x * 0.013) * 5); }
+    for (const s of SITES) { const k = smooth(clamp(Math.min(x - (s.x0 - 40), (s.x1 + 40) - x) / 40, 0, 1)); y = lerp(y, s.base, k); }
     if (x < 190) y = lerp(SURF - 8, y, smooth(clamp((x - 40) / 150, 0, 1))); // beach on the left
     floorArr[x] = y;
   }

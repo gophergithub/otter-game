@@ -191,6 +191,7 @@
     } else if (n.what === 'enter') api.enter('lodge');
     else if (n.what === 'enter-aqua') api.enter('aqua');
     else if (n.what === 'chisel') L.startChisel(n.node, api, G);
+    else if (n.what === 'lever') OG.struct.act(n, api, G);
     else api.openBuild();
   };
   L.refill = function (api) { if (L.salves < L.salveMax()) { L.salves = L.salveMax(); if (api) api.toast('Kelp salves restocked'); } };
