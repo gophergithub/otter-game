@@ -36,6 +36,7 @@
     [-1, 1].forEach((sg, k) => { const x = s.c + sg * 60; vents.push({ s, x, y: fy(x), ph: si * 1.3 + k * 2.7, P: 5 + k * 0.6 }); });
   });
   A.fish = fish; A.vents = vents;
+  A.scareAll = (x, y, R) => { let n = 0; for (const f of fish) { if (Math.hypot(f.x - x, f.y - y) > R) continue; n++; f.state = 'patrol'; f.cool = 60; f.lunge = 0; f.vx = Math.sign(f.x - x || 1) * 80; f.vy = 20; } return n; };
   const ventState = (v, t) => { const u = (t + v.ph * 2) % v.P; return u < 2.6 ? 'idle' : u < 3.5 ? 'warn' : 'jet'; };
 
   A.update = function (dt, o, G, api, playing) {

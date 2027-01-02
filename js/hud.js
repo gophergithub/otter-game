@@ -227,10 +227,10 @@
     text(ctx, 'Controls', VW / 2, 20, 10, '#fff4cf', 'center');
     const d = G.device;
     const rows = d === 'pad'
-      ? [['move', 'Swim'], ['look', 'Look around'], ['boost', 'Boost (RT or B)'], ['action', 'Crack a shell / open / pump'], ['throw', 'Throw a snack (nap on a raft)'], ['dash', 'Dash (swim) / Backflip (air)'], ['shield', 'Bubble shield / Frontflip (air)'], ['sonar', 'Sonar ping / Superman (air)'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']]
+      ? [['move', 'Swim'], ['look', 'Look around'], ['boost', 'Boost (RT or B)'], ['action', 'Crack a shell / open / pump'], ['throw', 'Throw a snack (nap on a raft)'], ['dash', 'Dash (swim) / Backflip (air)'], ['shield', 'Bubble shield / Frontflip (air)'], ['sonar', 'Tap: sonar. Hold: charge it. Full charge = Mega Ping (scares predators)'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']]
       : d === 'touch'
         ? [['move', 'Swim: drag on the left'], ['boost', 'Boost: yellow button'], ['action', 'Crack a shell: shell button']]
-        : [['move', 'Swim'], ['mouseswim', 'Hold to swim toward the mouse'], ['boost', 'Boost'], ['action', 'Crack a shell / open the shop'], ['mouseact', 'Same, with the mouse'], ['throw', 'Throw a snack (nap on a raft)'], ['dash', 'Dash / Backflip'], ['shield', 'Bubble shield / Frontflip'], ['sonar', 'Sonar / Superman'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']];
+        : [['move', 'Swim'], ['mouseswim', 'Hold to swim toward the mouse'], ['boost', 'Boost'], ['action', 'Crack a shell / open the shop'], ['mouseact', 'Same, with the mouse'], ['throw', 'Throw a snack (nap on a raft)'], ['dash', 'Dash / Backflip'], ['shield', 'Bubble shield / Frontflip'], ['sonar', 'Tap: sonar. Hold: charge (full = Mega Ping)'], ['pause', 'Pause'], ['help', 'This page'], ['fs', 'Fullscreen']];
     const y0 = 31, rh = d === 'touch' ? 13 : rows.length > 9 ? 8.5 : 10.3;
     rows.forEach((r, i) => {
       const y = y0 + i * rh;

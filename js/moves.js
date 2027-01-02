@@ -36,10 +36,16 @@
     if (M.style < d.cost) return { ok: false, msg: 'Land more tricks for Style!' };
     M.style -= d.cost; M.decor[id] = 1; return { ok: true };
   };
-  M.dump = () => ({ s: M.style, d: Object.keys(M.decor), b: M.best, n: M.nTricks });
-  M.load = (d) => { if (!d) return; M.style = clamp(Math.round(+d.s || 0), 0, 99999); M.decor = {}; (d.d || []).forEach((k) => { if (DECOR.some((q) => q.id === k)) M.decor[k] = 1; }); M.best = +d.b || 0; M.nTricks = +d.n || 0; };
+  M.dump = () => ({ s: M.style, d: Object.keys(M.decor), b: M.best, n: M.nTricks, mg: Math.round(M.megaAt) });
+  M.load = (d) => { if (!d) return; M.style = clamp(Math.round(+d.s || 0), 0, 99999); M.decor = {}; (d.d || []).forEach((k) => { if (DECOR.some((q) => q.id === k)) M.decor[k] = 1; }); M.best = +d.b || 0; M.nTricks = +d.n || 0; M.megaAt = typeof d.mg === 'number' ? Math.min(d.mg, OG.playMs || 0) : -1e12; };
   M.styleMul = () => 1 + (M.has('banner') ? 0.2 : 0) + (OG.zones && OG.zones.perk('reef') ? 0.25 : 0);
-  const lv = (k) => (M.upg ? M.upg[k] - 1 : 0);
+  const lv = (k) => (M.upg && M.upg[k] ? M.upg[k] - 1 : 0);
+  // v0.21: hold the sonar button to charge it. A full charge is the Mega Ping: it scares predators far away, but only once in a long while.
+  M.sch = 0; M.megaAt = -1e12;
+  const FULL = 1.5, MIN = 0.22;
+  const megaCD = () => 300000 * (1 - 0.12 * lv('reso')), megaR = () => 850 + 120 * lv('reso');
+  M.megaReady = () => (OG.playMs || 0) - M.megaAt >= megaCD();
+  M.megaFrac = () => clamp(((OG.playMs || 0) - M.megaAt) / megaCD(), 0, 1);
   const dashCD = () => (M.has('streamers') ? 1.3 : 2.4) * (1 - 0.13 * lv('sprint')), sonarCD = () => (M.has('chandelier') ? 2.6 : 5) * (1 - 0.1 * lv('echo')), markT = () => (M.has('chandelier') ? 10 : 6) + 1.5 * lv('echo');
   const sonarR = () => 190 + 35 * lv('echo') + (OG.zones && OG.zones.perk('ruins') ? 45 : 0);
 
@@ -83,7 +89,7 @@
     M.upg = G.up;
     for (const k in M.cd) if (M.cd[k] > 0) M.cd[k] -= dt;
     if (M.shieldT > 0) M.shieldT -= dt;
-    if (M.son) { M.son.t += dt; if (M.son.t > 0.9) M.son = null; }
+    if (M.son) { M.son.t += dt; if (M.son.t > (M.son.dur || 0.9)) M.son = null; }
     for (const m of M.marks) m.life -= dt;
     if (M.marks.length && M.marks[0].life <= 0) M.marks = M.marks.filter((m) => m.life > 0);
     if (M.dashT > 0) M.dashT -= dt;
@@ -140,7 +146,21 @@
       M.shieldT = 5; M.cd.shield = 9; api.sfx('shield'); api.toast('Bubble shield up!');
       if (o.y > SURF + 6) G.breath = Math.max(0.05, G.breath - 0.08);
     }
-    if (sonarP && M.cd.sonar <= 0) ping(o, G, api);
+    // sonar: tap = quick ping, hold = charge (longer reach), full charge = Mega Ping if it has recharged
+    if (!ctl.playing || inAir) M.sch = 0;
+    else {
+      if (sonarP && M.cd.sonar <= 0 && M.sch <= 0) M.sch = 0.001;
+      if (M.sch > 0) {
+        if (inp.sonarHeld) {
+          const was = M.sch; M.sch += dt;
+          if (was < FULL && M.sch >= FULL) { api.sfx(M.megaReady() ? 'perfect' : 'sparkle'); api.rumble(0.2, 0.4, 120); if (M.megaReady()) api.toast('MEGA PING ready! Let go!'); }
+        } else {
+          const c = M.sch; M.sch = 0;
+          if (c >= FULL && M.megaReady()) mega(o, G, api);
+          else ping(o, G, api, c < MIN ? 0 : clamp((c - MIN) / (FULL - MIN), 0, 1));
+        }
+      }
+    }
   };
 
   // a hit is soaked up by the bubble shield
@@ -183,30 +203,46 @@
   };
 
   // ---------- sonar ----------
-  function ping(o, G, api) {
-    M.cd.sonar = sonarCD(); M.son = { x: o.x, y: o.y, t: 0 };
-    const out = [], R = sonarR(), add = (x, y, c, big) => { const d = Math.hypot(x - o.x, y - o.y); if (d < R) out.push({ x, y, c, big, d }); };
+  function ping(o, G, api, f, big) {
+    f = f || 0; const R = big ? megaR() * 0.8 : sonarR() * (1 + 0.9 * f);
+    M.cd.sonar = sonarCD() + f * 3; M.son = { x: o.x, y: o.y, t: 0, R, dur: big ? 1.8 : 0.9 + 0.5 * f, mega: !!big };
+    const out = [], add = (x, y, c, big) => { const d = Math.hypot(x - o.x, y - o.y); if (d < R) out.push({ x, y, c, big, d }); };
     for (const it of OG.items || []) if (it.alive) add(it.x, it.y, '#fff1a0');
     for (const c of OG.chests) if (!c.open) add(c.x, c.y - 4, '#ffe070', true);
     for (const n of OG.lodge.nodes) if (!n.taken) add(n.x, n.y, n.vein ? '#ff9ad0' : '#a0ffd0', !!n.vein);
     for (const d of OG.extras.digs) if (!d.done) add(d.x, OG.floorY(d.x) - 6, '#ffc890', true);
     if (OG.eggs) for (const n of OG.eggs.nests) if (OG.eggs.present(n)) { const d = Math.hypot(n.x - o.x, n.y - o.y); if (d < 130) out.push({ x: n.x, y: n.y, c: '#ffb0f0', big: true, egg: true, d }); }
-    M.marks = out.sort((a, b) => a.d - b.d).slice(0, 40).map((m) => Object.assign(m, { life: markT() }));
-    api.sfx('ping');
+    M.marks = out.sort((a, b) => a.d - b.d).slice(0, big ? 70 : 40).map((m) => Object.assign(m, { life: markT() * (1 + 0.6 * f) * (big ? 1.6 : 1) }));
+    api.sfx('ping'); if (f > 0.6 && !big) api.sfx('sparkle');
     if (!out.length) api.toast('Sonar: nothing nearby'); else if (out.some((m) => m.egg)) api.toast('Sonar: something egg-shaped!');
+  }
+
+  function mega(o, G, api) {
+    M.megaAt = OG.playMs || 0; ping(o, G, api, 1, true); M.cd.sonar = 6;
+    const n = api.megaScare ? api.megaScare(o.x, o.y, megaR()) : 0;
+    api.sfx('thunder'); api.sfx('whoosh'); api.rumble(0.7, 1, 420); api.spark(o.x, o.y, 30, '#bff4ff', 60);
+    api.toast(n ? 'MEGA PING! ' + n + (n > 1 ? ' predators' : ' predator') + ' fled far away' : 'MEGA PING! The sea is calm - no predators near'); if (!n) M.megaAt -= megaCD() * 0.5;
+    if (OG.danger) OG.danger.imm = Math.max(OG.danger.imm || 0, 1.2);
   }
 
   // ---------- drawing ----------
   M.draw = function (ctx, cam, t, G, o) {
     // launchpad bubbles are drawn from drawWorld; here: sonar wave, marks, rings, shield, pump meter
     if (M.son) {
-      const r = (M.son.t / 0.9) * sonarR(), a = Math.max(0, 1 - M.son.t / 0.9);
-      ctx.strokeStyle = 'rgba(150,240,255,' + (0.7 * a) + ')'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(M.son.x - cam.x, M.son.y - cam.y, r, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = 'rgba(150,240,255,' + (0.3 * a) + ')'; ctx.beginPath(); ctx.arc(M.son.x - cam.x, M.son.y - cam.y, r * 0.8, 0, TAU); ctx.stroke();
+      const dur = M.son.dur || 0.9, r = (M.son.t / dur) * (M.son.mega ? megaR() : M.son.R || sonarR()), a = Math.max(0, 1 - M.son.t / dur);
+      ctx.strokeStyle = M.son.mega ? 'rgba(255,230,140,' + (0.9 * a) + ')' : 'rgba(150,240,255,' + (0.7 * a) + ')'; ctx.lineWidth = M.son.mega ? 2.6 : 1.2; ctx.beginPath(); ctx.arc(M.son.x - cam.x, M.son.y - cam.y, r, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = M.son.mega ? 'rgba(255,255,255,' + (0.5 * a) + ')' : 'rgba(150,240,255,' + (0.3 * a) + ')'; ctx.beginPath(); ctx.arc(M.son.x - cam.x, M.son.y - cam.y, r * 0.8, 0, TAU); ctx.stroke();
+      if (M.son.mega) { ctx.fillStyle = 'rgba(255,240,180,' + (0.16 * a) + ')'; ctx.fillRect(0, 0, VW, VH); }
+    }
+    if (M.sch > MIN && o) {   // charge ring around the otter
+      const f = clamp((M.sch - MIN) / (FULL - MIN), 0, 1), full = f >= 1, rd = M.megaReady(), px = o.x - cam.x, py = o.y - cam.y;
+      ctx.strokeStyle = 'rgba(0,20,40,0.45)'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(px, py, 13, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = full ? (rd ? 'rgba(255,' + (200 + 40 * Math.sin(t * 20)) + ',90,1)' : '#7fe0ff') : '#7fe0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, 13, -Math.PI / 2, -Math.PI / 2 + TAU * f); ctx.stroke();
+      if (full && rd) { ctx.strokeStyle = 'rgba(255,230,140,' + (0.4 + 0.3 * Math.sin(t * 14)) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px, py, 16 + Math.sin(t * 14), 0, TAU); ctx.stroke(); }
     }
     for (const m of M.marks) {
       if (m.life <= 0) continue;
-      if (M.son && Math.hypot(m.x - M.son.x, m.y - M.son.y) > (M.son.t / 0.9) * sonarR()) continue;
+      if (M.son && Math.hypot(m.x - M.son.x, m.y - M.son.y) > (M.son.t / (M.son.dur || 0.9)) * (M.son.mega ? megaR() : M.son.R || sonarR())) continue;
       const sx = m.x - cam.x, sy = m.y - cam.y, a = Math.min(1, m.life / 1.2), pr = (t * 2.2 + m.x) % 1;
       ctx.strokeStyle = m.c; ctx.globalAlpha = a * (1 - pr); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(sx, sy, 2 + pr * (m.big ? 9 : 6), 0, TAU); ctx.stroke();
       ctx.globalAlpha = a; ctx.fillStyle = m.c; ctx.beginPath(); ctx.arc(sx, sy, m.big ? 2 : 1.3, 0, TAU); ctx.fill();
@@ -298,9 +334,9 @@
     }
     // cooldown pips (new buttons)
     if (G.state === 'play' && !G.room && !G.air) {
-      const cds = [['sonar', 5, '#7fe0ff'], ['dash', 2.4, '#ffe070'], ['shield', 9, '#b58cff']];
+      const cds = [['sonar', 5, '#7fe0ff'], ['dash', 2.4, '#ffe070'], ['shield', 9, '#b58cff'], ['mega', 1, '#ffd24a']];
       cds.forEach((c, i) => {
-        const x = 12 + i * 9, y = 62, r = M.cd[c[0]], full = c[0] === 'dash' ? dashCD() : c[0] === 'sonar' ? sonarCD() : 9, f = r > 0 ? 1 - r / full : 1;
+        const x = 12 + i * 9, y = 62, r = M.cd[c[0]], full = c[0] === 'dash' ? dashCD() : c[0] === 'sonar' ? sonarCD() : 9, f = c[0] === 'mega' ? M.megaFrac() : r > 0 ? 1 - r / full : 1;
         ctx.fillStyle = 'rgba(0,20,40,0.5)'; ctx.beginPath(); ctx.arc(x, y, 3.3, 0, TAU); ctx.fill();
         ctx.strokeStyle = f >= 1 ? c[2] : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(x, y, 2.6, -Math.PI / 2, -Math.PI / 2 + TAU * f); ctx.stroke();
       });

@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.20.0';
+  OG.VERSION = '0.21.0';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -39,7 +39,7 @@
   const G = {
     state: 'title', t: 0, belly: 0.7, breath: 1, shells: 0, pouch: [], cap: 3,
     fullFlash: 0, hintT: 0, toast: '', toastT: 0, lowT: 0, device: 'kb', sparkT: 0,
-    up: { breath: 1, speed: 1, pouch: 1, crack: 1, net: 1, fur: 1, lungs: 1, nose: 1, toss: 1, sprint: 1, echo: 1, pumpm: 1, rock: 1, pfur: 1, sense: 1 }, visited: [true, false, false, false, false, false, false], travel: null, pages: ['swim', 'food', 'go'], sel: 0, throwCD: 0, page: 0, nap: null, pile: 0, pileT: 0, homeHinted: false, rows: [], throwLabel: 'Throw snack', home: { bed: 1, care: 1, raft: 1 }, airHinted: false, crabHinted: false, chestN: 0, navPrev: 0, shopFlash: 0, shopRow: -1, shopMsg: '', shopMsgT: 0,
+    up: { breath: 1, speed: 1, pouch: 1, crack: 1, net: 1, fur: 1, lungs: 1, nose: 1, toss: 1, sprint: 1, echo: 1, reso: 1, pumpm: 1, rock: 1, pfur: 1, sense: 1 }, visited: [true, false, false, false, false, false, false], travel: null, pages: ['swim', 'food', 'go'], sel: 0, throwCD: 0, page: 0, nap: null, pile: 0, pileT: 0, homeHinted: false, rows: [], throwLabel: 'Throw snack', home: { bed: 1, care: 1, raft: 1 }, airHinted: false, crabHinted: false, chestN: 0, navPrev: 0, shopFlash: 0, shopRow: -1, shopMsg: '', shopMsgT: 0,
     banner: null, bannerT: 0, bannerAt: -99, biomeId: null, limitT: 0, helpFrom: 'play', nearRaft: false, actLabel: 'Crack shell', actDim: false, shopHinted: false,
   };
 
@@ -495,6 +495,7 @@
     bubble: (x, y) => addBubble(x, y, 0.5 + Math.random() * 0.8, 16 + Math.random() * 12), rumble: (a, b, ms) => OG.input.rumble(a, b, ms),
     enter: (id) => OG.rooms.enter(id, G, xapi),
     exitTo: (x) => { otter.x = x; otter.y = OG.floorY(x) - 14; otter.vx = otter.vy = 0; trail.length = 0; for (const p of G.follow) { p.x = otter.x; p.y = otter.y; } const c = camTarget(null); cam.x = c.x; cam.y = c.y; G.air = null; G.onLand = false; },
+    megaScare: (x, y, R) => { let n = 0; for (const s of sharks) { if (Math.hypot(s.x - x, s.y - y) > R) continue; n++; s.state = 'patrol'; s.cool = 45; s.fleeT = 14; s.tx = Math.abs(s.z0 - x) > Math.abs(s.z1 - x) ? s.z0 + 30 : s.z1 - 30; s.ty = (s.y0 + s.y1) / 2; s.vx = Math.sign(s.tx - s.x) * 90; floater('!', s.x, s.y - 18, '#ffe070', 9); } return n + OG.abyss.scareAll(x, y, R); },
     exitLand: (x) => { otter.x = x + 2; otter.y = SURF - 6; otter.vx = otter.vy = 0; trail.length = 0; for (const p of G.follow) { p.x = otter.x; p.y = otter.y; } const c = camTarget(null); cam.x = c.x; cam.y = c.y; G.air = null; G.onLand = true; },
     napDone: () => { G.belly = Math.min(1, G.belly + NAP.belly[G.home.bed - 1]); G.breath = 1; OG.danger.heal(xapi); OG.lodge.onNap(xapi); OG.audio.chime(); },
     takeSnack: () => { if (!G.pouch.length) return -1; const bi = lowestSnack(), ty = G.pouch.splice(bi, 1)[0]; return TYPES[ty].rank; },

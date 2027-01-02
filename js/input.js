@@ -12,7 +12,7 @@
   const inp = (OG.input = {
     x: 0, y: 0, lookX: 0, lookY: 0, moveStrength: 0, source: 'none',
     boost: false, action: false,
-    actionPressed: false, boostPressed: false, clickPressed: false, throwPressed: false, mutePressed: false, dashPressed: false, shieldPressed: false, sonarPressed: false,
+    actionPressed: false, boostPressed: false, clickPressed: false, throwPressed: false, mutePressed: false, dashPressed: false, shieldPressed: false, sonarPressed: false, sonarHeld: false,
     pausePressed: false, fsPressed: false, anyPressed: false, helpPressed: false, legendPressed: false, mouseMoved: false, mouse: null,
     device: 'kb', padConnected: false, padEvent: null,
   });
@@ -147,7 +147,7 @@
       x, y, lx, ly,
       boost: held(1) || held(7),
       boostEdge: edge(1) || edge(7),
-      dashEdge: edge(4), shieldEdge: edge(5), sonarEdge: edge(6),
+      dashEdge: edge(4), shieldEdge: edge(5), sonarEdge: edge(6), sonarHeld: held(6),
       actionEdge: edge(0), throwEdge: edge(2),
       startEdge: edge(9), backEdge: edge(8), helpEdge: edge(3), legendEdge: edge(12),
       anyEdge: now.some((v, i) => v && !prev[i]),
@@ -197,6 +197,7 @@
     }
 
     const pad = pollPad();
+    let sonarHeld = !!keys.KeyC;
     let lookX = 0, lookY = 0;
     if (pad) {
       lookX = pad.lx; lookY = pad.ly;
@@ -207,6 +208,7 @@
       if (pad.dashEdge) inp.dashPressed = true;
       if (pad.shieldEdge) inp.shieldPressed = true;
       if (pad.sonarEdge) inp.sonarPressed = true;
+      sonarHeld = sonarHeld || pad.sonarHeld;
       if (pad.startEdge) inp.pausePressed = true;
       if (pad.backEdge) inp.fsPressed = true;
       if (pad.helpEdge) inp.helpPressed = true;
@@ -227,6 +229,6 @@
     inp.source = best[0]; inp.x = best[1]; inp.y = best[2];
     inp.moveStrength = Math.hypot(inp.x, inp.y);
     inp.lookX = lookX; inp.lookY = lookY;
-    inp.boost = boost;
+    inp.boost = boost; inp.sonarHeld = sonarHeld;
   };
 })();

@@ -178,3 +178,7 @@ Press A at a door to go in, X to leave. Code: js/zones.js.
 - Shake trees for **Timber**, tap golden resin trees three times for **Amber**, dig **Moss** from mossy rocks, forage berries (fills your belly), pet the critters for the odd shell, and find the chest at the far end. Everything regrows after a while of play.
 - New Craft pieces: **Amber Lantern** (wider glow in the dark) and **Mossy Bedding** (pups get happier from snacks).
 - The Timber/Amber/Moss counts show with your other materials. Press X to hop back to the beach. Code: js/land.js.
+
+## v0.21 - Charged sonar and Mega Ping
+- Sonar: tap (LT / C) for the quick ping. Hold it to charge a bigger, longer-lasting ping; a ring shows the charge.
+- Fully charged (about 1.5 s) and recharged = **Mega Ping**: a huge golden wave that scares every shark and anglerfish within a very long way and makes you briefly safe. It recharges after 5 minutes of play. A gold pip next to the other cooldowns shows when it is ready.
