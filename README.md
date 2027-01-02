@@ -48,6 +48,13 @@ Clams are cheap snacks. Urchins, crabs, pearl oysters and lobsters take more hit
 ## Air bubbles
 Big glowing bubbles float in the water. Swim into one when your breath is low to breathe in (they come back after a while). There are columns of them in every trench and one in the middle of each cave.
 
+## Rafts: shop, travel and the upgrade tree (v0.9)
+Every raft has tabs you switch with left / right: **Swim** (Deep Breath, Fast Paws, Big Lungs, Thick Fur), **Food** (Big Pouch, Lucky Paws, Crab Net, Sharp Nose, Mighty Toss), **Travel**, and at the Home Raft also **Home**. Some upgrades need another first (for example Crab Net needs Lucky Paws 2).
+- **Travel:** every raft you have swum to can be jumped to from any other raft, free.
+- **Sharp Nose:** little arrows at the screen edge point at food just out of sight.
+- **Clams** now grow in beds with long empty stretches between, and everything respawns more slowly.
+- **Treasure resets:** opened chests refill an hour later and sparkle sand and ring rallies after half an hour (real clock, even if you close the game).
+
 ## The Home Raft
 The raft on the far left is home. Baby otters only move in there (+5 shells each), so you gather them from across the sea and bring them back; the other rafts are shops and rest stops.
 

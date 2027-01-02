@@ -63,8 +63,9 @@
       if (G.pouch[i]) OG.drawItem(ctx, G.pouch[i], x, py + 2.8, G.pouch[i] === 'crab' || G.pouch[i] === 'lobster' ? 0.55 : 0.62, t);
     }
     // shells
-    panel(ctx, VW - m - 36, m, 36, 16);
-    OG.drawClam(ctx, VW - m - 26, m + 11.5, 0.8, undefined, true);
+    const sw = Math.max(36, 20 + 6.6 * String(G.shells).length);
+    panel(ctx, VW - m - sw, m, sw, 16);
+    OG.drawClam(ctx, VW - m - sw + 10, m + 11.5, 0.8, undefined, true);
     text(ctx, String(G.shells), VW - m - 4, m + 8.6, 8.5, '#ffe28a', 'right');
 
     // baby otters: filled = safe at the raft, half = following you
@@ -76,6 +77,7 @@
       if (st) { ctx.fillStyle = '#5a3620'; ctx.beginPath(); ctx.arc(px - 0.9, py - 0.3, 0.4, 0, TAU); ctx.arc(px + 0.9, py - 0.3, 0.4, 0, TAU); ctx.fill(); }
     }
     if (OG.extras && G.state !== 'title') OG.extras.hud(ctx, G, t);
+    if (G.state === 'play') hud.nose(ctx, G, t);
     if (G.state === 'play') hud.strip(ctx, G, t);
     if (G.state === 'play') hud.minimap(ctx, G, t);
     // biome banner
@@ -242,7 +244,7 @@
   };
 
   // ---------- raft shop ----------
-  const SHOP = { x: 58, y0: 43, rh: 14.4, w: 204, h: 12.8 };
+  const SHOP = { x: 58, y0: 43, rh: 13.2, w: 204, h: 11.8 };
   hud.shopRow = (i) => ({ x: SHOP.x, y: SHOP.y0 + i * SHOP.rh, w: SHOP.w, h: SHOP.h });
   function upIcon(ctx, id, x, y) {
     ctx.save(); ctx.translate(x, y);
@@ -267,6 +269,22 @@
     } else if (id === 'raft') {
       for (let i = 0; i < 3; i++) { ctx.fillStyle = '#c99a62'; ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.roundRect(-5.4 + i * 3.7, 0, 3.8, 4.4, 1.2); ctx.fill(); ctx.stroke(); }
       ctx.fillStyle = '#d96b4a'; ctx.beginPath(); ctx.moveTo(-3.4, -0.4); ctx.lineTo(0.8, -4.6); ctx.lineTo(5, -0.4); ctx.closePath(); ctx.fill();
+    } else if (id === 'lungs') {
+      ctx.strokeStyle = '#bfe9ff'; ctx.fillStyle = 'rgba(160,220,255,0.4)'; ctx.lineWidth = 0.7;
+      for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx * 0.8, -3.6); ctx.quadraticCurveTo(sx * 6.4, -2.4, sx * 5.2, 3.6); ctx.quadraticCurveTo(sx * 1.4, 4.4, sx * 0.8, 0.4); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(0, -1); ctx.stroke();
+    } else if (id === 'fur') {
+      ctx.fillStyle = '#a36c41'; ctx.strokeStyle = '#4a2a1a'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(0, 0.4, 4.4, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f0dcb4'; ctx.beginPath(); ctx.ellipse(0.8, 1.8, 2.6, 2, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#7a4e2e'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-3.4, -3.4); ctx.lineTo(-4.6, -5.2); ctx.moveTo(-0.6, -4.4); ctx.lineTo(-0.8, -6.4); ctx.moveTo(2.4, -3.6); ctx.lineTo(3.4, -5.4); ctx.stroke();
+    } else if (id === 'nose') {
+      ctx.fillStyle = '#2b1a12'; ctx.beginPath(); ctx.ellipse(0, 1, 3.4, 2.5, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.arc(0, 1, 5.4, -2.4, -0.7); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 1, 7, -2.2, -0.9); ctx.stroke();
+    } else if (id === 'toss') {
+      OG.drawClam(ctx, 1.8, -0.4, 0.66, undefined, true);
+      ctx.strokeStyle = '#ffe070'; ctx.lineWidth = 0.9; ctx.lineCap = 'round'; for (const k of [0, 1, 2]) { ctx.beginPath(); ctx.moveTo(-6.4, -2.6 + k * 2.6); ctx.lineTo(-3.4, -2.6 + k * 2.6); ctx.stroke(); }
+    } else if (id === 'go') {
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.moveTo(-4.6, -3); ctx.lineTo(1.4, -3); ctx.lineTo(1.4, -5); ctx.lineTo(5.4, 0); ctx.lineTo(1.4, 5); ctx.lineTo(1.4, 3); ctx.lineTo(-4.6, 3); ctx.closePath(); ctx.fill();
     } else if (id === 'net') {
       ctx.strokeStyle = '#d9c79a'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-4.6, 4.4); ctx.lineTo(-1, -0.4); ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(1.6, -1.8, 3.6, 0, TAU); ctx.fill(); ctx.stroke();
@@ -284,15 +302,13 @@
     text(ctx, home ? 'Home Raft' : 'Otter Raft Shop', VW / 2, 22, 9, '#fff4cf', 'center');
     OG.drawClam(ctx, 236, 23, 0.85, undefined, true);
     text(ctx, String(G.shells), 262, 22.4, 8.5, '#ffe28a', 'right');
-    if (home) {   // page tabs: switch with left / right
-      [['Gear', 0], ['Home', 1]].forEach((tb, i) => {
-        const cx = VW / 2 - 24 + i * 48, on = G.page === tb[1];
-        rr(ctx, cx - 20, 29.5, 40, 9.4, 4.7); ctx.fillStyle = on ? 'rgba(255,240,170,0.3)' : 'rgba(255,255,255,0.07)'; ctx.fill();
-        if (on) { ctx.strokeStyle = 'rgba(255,240,170,0.85)'; ctx.lineWidth = 0.7; ctx.stroke(); }
-        text(ctx, tb[0], cx, 34.4, 5.8, on ? '#fff4cf' : '#a9c9e6', 'center');
-      });
-      text(ctx, '\u25C0', VW / 2 - 50, 34.4, 5.6, '#a9c9e6', 'center'); text(ctx, '\u25B6', VW / 2 + 50, 34.4, 5.6, '#a9c9e6', 'center');
-    }
+    G.pages.forEach((pg, i) => {   // page tabs: switch with left / right (or click)
+      const q = hud.tabRect(G, i), on = G.page === i;
+      rr(ctx, q.x, q.y, q.w, q.h, q.h / 2); ctx.fillStyle = on ? 'rgba(255,240,170,0.3)' : 'rgba(255,255,255,0.07)'; ctx.fill();
+      if (on) { ctx.strokeStyle = 'rgba(255,240,170,0.85)'; ctx.lineWidth = 0.7; ctx.stroke(); }
+      text(ctx, OG.TABS[pg], q.x + q.w / 2, q.y + 4.9, 5.6, on ? '#fff4cf' : '#a9c9e6', 'center');
+    });
+    text(ctx, '\u25C0', 56, 34.4, 5.6, '#a9c9e6', 'center'); text(ctx, '\u25B6', 264, 34.4, 5.6, '#a9c9e6', 'center');
     G.rows.forEach((u, i) => {
       const r = hud.shopRow(i), has = u.lvl !== undefined, max = has && u.lvl >= u.max;
       const sel = G.sel === i, can = has ? !max && G.shells >= u.cost : true;
@@ -301,7 +317,15 @@
       ctx.fillStyle = sel ? 'rgba(255,240,170,' + (0.2 + flash * 0.4) + ')' : 'rgba(255,255,255,0.06)'; ctx.fill();
       if (sel) { ctx.strokeStyle = 'rgba(255,240,170,0.85)'; ctx.lineWidth = 0.8; ctx.stroke(); }
       upIcon(ctx, u.id, r.x + 10, cy);
-      text(ctx, u.name, r.x + 21, cy + 0.3, 5.9, '#fff', 'left');
+      if (u.id === 'go') {
+        ctx.beginPath(); ctx.arc(r.x + 10, cy, 4.6, 0, TAU); ctx.fillStyle = u.known ? BCOL[u.biome] : 'rgba(255,255,255,0.14)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 0.5; ctx.stroke();
+        if (u.known) { ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.moveTo(r.x + 8.4, cy - 2.4); ctx.lineTo(r.x + 12.4, cy); ctx.lineTo(r.x + 8.4, cy + 2.4); ctx.closePath(); ctx.fill(); }
+        else text(ctx, '?', r.x + 10, cy + 0.6, 6, 'rgba(255,255,255,0.8)', 'center');
+        text(ctx, u.name, r.x + 21, cy + 0.3, 5.9, u.known ? '#fff' : '#8fb0cc', 'left');
+        text(ctx, u.known ? 'Go!' : 'not found yet', r.x + r.w - 8, cy + 0.3, u.known ? 6.4 : 5, u.known ? '#9fe8a0' : '#8fb0cc', 'right');
+        return;
+      }
+      text(ctx, u.name, r.x + 21, cy + 0.3, 5.9, u.locked ? '#9fb7cc' : '#fff', 'left');
       if (has) for (let k = 0; k < u.max; k++) {
         const px = r.x + 90 + k * 6.2;
         ctx.beginPath(); ctx.arc(px, cy, 2.1, 0, TAU);
@@ -311,18 +335,32 @@
       if (!has) text(ctx, u.n ? u.n + ' at home' : 'none yet', r.x + 90, cy + 0.3, 5.4, '#cfeaff', 'left');
       if (!has) text(ctx, 'uses a snack', r.x + r.w - 8, cy + 0.3, 5.4, '#ffe28a', 'right');
       else if (max) text(ctx, 'MAX', r.x + r.w - 8, cy + 0.3, 5.8, '#9fe8a0', 'right');
+      else if (u.locked) text(ctx, 'locked', r.x + r.w - 8, cy + 0.3, 5, '#ffcf8a', 'right');
       else {
         text(ctx, String(u.cost), r.x + r.w - 8, cy + 0.3, 6.4, can ? '#ffe28a' : '#ff9d8a', 'right');
         OG.drawClam(ctx, r.x + r.w - 14 - tw(ctx, String(u.cost), 6.4), cy + 2.4, 0.66, undefined, true);
       }
     });
     const su = G.rows[G.sel] || G.rows[0];
-    text(ctx, G.shopMsgT > 0 ? G.shopMsg : su ? su.desc : '', VW / 2, 127, 5.8, G.shopMsgT > 0 ? '#ffb7a3' : '#dff3ff', 'center');
+    text(ctx, G.shopMsgT > 0 ? G.shopMsg : su ? su.desc : '', VW / 2, 129, 5.8, G.shopMsgT > 0 ? '#ffb7a3' : '#dff3ff', 'center');
     const items = [['movec', 'Choose'], ['action', 'Buy'], ['pause', 'Close']];
     let total = -6; items.forEach((it) => { total += OG.glyphW(G.device, it[0], 1) + 3 + tw(ctx, it[1], 5) + 6; });
     let x = VW / 2 - total / 2;
     items.forEach((it) => { x += hint(ctx, G, it[0], it[1], x, 141, 5) + 6; });
-    if (home) text(ctx, 'Left / right: Gear and Home pages', VW / 2, 151, 4.6, '#9fc3e3', 'center');
+    text(ctx, 'Left / right: switch pages', VW / 2, 151, 4.6, '#9fc3e3', 'center');
+  };
+  const BCOL = ['#8fdcf0', '#2f9a62', '#e0708f', '#8a7a4a', '#2a3a8a', '#c9a64a', '#cfe8f6'];
+  hud.tabRect = (G, i) => { const n = G.pages.length, w = 38, gap = 3, tot = n * w + (n - 1) * gap, x0 = VW / 2 - tot / 2; return { x: x0 + i * (w + gap), y: 29.5, w, h: 9.4 }; };
+  hud.tabAt = (G, x, y) => { for (let i = 0; i < G.pages.length; i++) { const q = hud.tabRect(G, i); if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) return i; } return -1; };
+  // Sharp Nose: little arrows at the screen edge pointing to food just out of sight
+  hud.nose = function (ctx, G, t) {
+    const RC = ['#f4c6d2', '#b58cd6', '#ff8a5a', '#e6e0ff', '#ff5a3a'];
+    for (const n of G.nose || []) {
+      const x = n.side < 0 ? 5 : VW - 5, a = 0.55 + 0.3 * Math.sin(t * 4 + n.y);
+      ctx.save(); ctx.translate(x + n.side * Math.sin(t * 5) * 0.8, n.y); ctx.scale(-n.side, 1); ctx.globalAlpha = a;
+      ctx.fillStyle = RC[n.rank] || '#fff'; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.moveTo(-3, -3.2); ctx.lineTo(2.6, 0); ctx.lineTo(-3, 3.2); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
   };
   hud._h = { text, panel, rr };
 })();

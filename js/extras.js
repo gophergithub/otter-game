@@ -241,12 +241,13 @@
   const MILES = [[4, 10], [8, 20], [14, 50]];
 
   // =============================== persistence ===============================
-  X.dump = () => ({ pals: pals.filter((p) => p.friend).map((p) => p.id), rally: rallies.filter((q) => q.done).map((q) => q.id), digs: digs.filter((d) => d.done).map((d) => d.id) });
+  const RESET_DIG = 30 * 60 * 1000, RESET_RALLY = 30 * 60 * 1000;   // real-time clock: sparkle sand and rallies come back
+  X.dump = () => ({ pals: pals.filter((p) => p.friend).map((p) => p.id), rally: rallies.filter((q) => q.done).map((q) => [q.id, q.at || Date.now()]), digs: digs.filter((d) => d.done).map((d) => [d.id, d.at || Date.now()]) });
   X.load = (d) => {
     if (!d) return;
     (d.pals || []).forEach((id) => { if (pals[id]) pals[id].friend = true; });
-    (d.rally || []).forEach((id) => { if (rallies[id]) rallies[id].done = true; });
-    (d.digs || []).forEach((id) => { if (digs[id]) digs[id].done = true; });
+    (d.rally || []).forEach((e) => { const id = Array.isArray(e) ? e[0] : e; if (rallies[id]) { rallies[id].done = true; rallies[id].at = Array.isArray(e) ? e[1] : Date.now(); } });
+    (d.digs || []).forEach((e) => { const id = Array.isArray(e) ? e[0] : e; if (digs[id]) { digs[id].done = true; digs[id].at = Array.isArray(e) ? e[1] : Date.now(); } });
     friends = pals.filter((p) => p.friend).length;
   };
   X.friends = () => friends;
@@ -289,7 +290,7 @@
         api.shells(g); api.floater('+' + g, p.x, p.y - 27, '#ffe28a', 7); api.save();
       }
     } else {
-      const d = n.ref; d.done = true;
+      const d = n.ref; d.done = true; d.at = Date.now();
       const b = d.biome, roll = Math.random();
       let v = Math.round((2 + Math.random() * 3) * (1 + b * 0.55)), label = '+' + v;
       if (roll > 0.92) { v = Math.round(16 * (1 + b * 0.35)); label = 'Pearl! +' + v; api.sfx('chest'); }
@@ -312,6 +313,9 @@
       }
       p.moving = p.mode === 'swim';
     }
+    const nowMs = Date.now();
+    for (const d of digs) if (d.done && d.at && nowMs - d.at > RESET_DIG) { d.done = false; d.at = 0; }
+    for (const q of rallies) if (q.done && q.at && nowMs - q.at > RESET_RALLY) { q.done = false; q.at = 0; q.idx = 0; }
     // ring rallies
     if (!playing) return;
     if (activeRally) {
@@ -321,7 +325,7 @@
       else if (Math.abs(o.x - ring.x) < 7 && Math.abs(o.y - ring.y) < 14) {
         q.idx++; q.t += 3.2; api.sfx('chime'); api.spark(ring.x, ring.y, 10, '#ffe070', 24);
         if (q.idx >= q.rings.length) {
-          q.done = true; activeRally = null; q.idx = 0;
+          q.done = true; q.at = Date.now(); activeRally = null; q.idx = 0;
           api.shells(q.reward); api.banner('Ring Rally!', '+' + q.reward + ' shells'); api.sfx('chest');
           api.floater('+' + q.reward, ring.x, ring.y - 14, '#ffe28a', 9); api.spark(ring.x, ring.y, 30, '#fff0a0', 36); api.save();
         }
