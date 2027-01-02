@@ -163,3 +163,12 @@ Code: `js/struct.js`; the flattened building sites are `SITES` in `js/art.js`.
 - Aquarium now has 6 levels: room for 4 / 7 / 10 / 14 / 18 creatures and 2-6 nests; the tank gets physically wider with each level.
 - Bigger aquariums make more resources: each creature's gift is +25% per level above the first, gifts arrive up to 8% faster per level, and from level 3 a **reef bed** grows extra materials (of the kinds your grown-up creatures make).
 - **Collect all** and **Feed all** signs on the tank floor handle everything in one press. A status strip shows tank, nests, eggs and ready gifts, and the creature you are next to gets a highlight ring with its name and timer. Creatures slow down when you swim near them.
+
+## v0.19 - Biome zones
+Five enterable places, each with a minigame, a prize chest (refills every 20 minutes of play; practice is always free) and a permanent perk for winning Gold:
+- **Kelp Mill** (Kelp Forest): Kelp Harvest - cut glowing kelp, dodge urchins. Perk: +1 kelp salve.
+- **Reef Stage** (Coral Reef): Reef Rhythm - swim in the direction of the falling pearls. Perk: +25% Style.
+- **Captain's Vault** (Shipwreck Bay): Safecracker - stop the needle on the green. Perk: chests give +25% shells.
+- **Glyph Chamber** (Sunken Ruins): Glyph Echo - repeat the glyph sequence. Perk: longer sonar.
+- **Ice Hut** (Frosty Bay): Snowball Gallery - hit penguins, spare the pup. Perk: belly drains 12% slower.
+Press A at a door to go in, X to leave. Code: js/zones.js.

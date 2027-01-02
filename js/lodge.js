@@ -22,7 +22,7 @@
   L.MATS = MATS;
   L.mats = {}; MATS.forEach((m) => { L.mats[m.id] = 0; });
   L.lv = { den: 1, beds: 1, pantry: 1, table: 1, lamp: 1, shop: 1, aqua: 1, glow: 1, charm: 1, garden: 1, vanity: 1, nook: 1 };
-  L.salves = 0; L.salveMax = () => L.lv.shop - 1;
+  L.salves = 0; L.salveMax = () => L.lv.shop - 1 + (OG.zones && OG.zones.perk('kelp') ? 1 : 0);
   L.pantry = [];
   L.buff = { t: 0, spd: 1, belly: 1 };
 
@@ -223,6 +223,7 @@
       if (c) { api.toast('Took ' + c + (c > 1 ? ' snacks' : ' snack')); api.sfx('collect'); api.save(); } else api.toast('Your pouch is full!');
     } else if (n.what === 'enter') api.enter('lodge');
     else if (n.what === 'enter-aqua') api.enter('aqua');
+    else if (n.what === 'enter-zone') api.enter('z:' + n.zone);
     else if (n.what === 'chisel') L.startChisel(n.node, api, G);
     else if (n.what === 'lever') OG.struct.act(n, api, G);
     else if (n.what === 'wife') OG.family.act(n, api, G);

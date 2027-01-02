@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.18.0';
+  OG.VERSION = '0.19.0';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -102,9 +102,10 @@
     try { if (!old && sv && sv.mv) OG.moves.load(sv.mv); } catch (_) {}
     try { if (!old && sv && sv.st) OG.struct.load(sv.st); } catch (_) {}
     try { if (!old && sv && sv.fm) OG.family.load(sv.fm); } catch (_) {}
+    try { if (!old && sv && sv.zn) OG.zones.load(sv.zn); } catch (_) {}
   } catch (_) {}
   applyUps();
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up, home: G.home, pile: G.pile, pups: G.pups.map((p) => (p.st === 2 ? 2 : 0)), chests: OG.chests.filter((c) => c.open).map((c) => c.id), chestT: OG.chests.reduce((m, c) => { if (c.open) m[c.id] = c.at || OG.playMs; return m; }, {}), rafts: G.visited.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), ex: OG.extras.dump(), lodge: OG.lodge.dump(), shore: OG.shore.dump(), eg: OG.eggs.dump(), mv: OG.moves.dump(), st: OG.struct.dump(), fm: OG.family.dump(), pm: Math.round(OG.playMs) })); } catch (_) {} }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up, home: G.home, pile: G.pile, pups: G.pups.map((p) => (p.st === 2 ? 2 : 0)), chests: OG.chests.filter((c) => c.open).map((c) => c.id), chestT: OG.chests.reduce((m, c) => { if (c.open) m[c.id] = c.at || OG.playMs; return m; }, {}), rafts: G.visited.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), ex: OG.extras.dump(), lodge: OG.lodge.dump(), shore: OG.shore.dump(), eg: OG.eggs.dump(), mv: OG.moves.dump(), st: OG.struct.dump(), fm: OG.family.dump(), zn: OG.zones.dump(), pm: Math.round(OG.playMs) })); } catch (_) {} }
   const toast = (s) => { G.toast = s; G.toastT = 2.6; };
 
   const MAXV = 62, BOOST = 1.7, BREATH_SECS = 32;
@@ -477,7 +478,7 @@
     for (const c of OG.chests) {
       if (c.open || !playing) continue;
       if (Math.abs(o.x - c.x) < 12 && Math.abs(o.y - (c.y - 4)) < 13) {
-        c.open = true; c.at = OG.playMs; G.shells += Math.round(c.v * (1 + 0.25 * (G.up.sense - 1))); save();
+        c.open = true; c.at = OG.playMs; G.shells += Math.round(c.v * (1 + 0.25 * (G.up.sense - 1)) * (OG.zones.perk('wreck') ? 1.25 : 1)); save();
         OG.audio.chest(); inp.rumble(0.3, 0.6, 200);
         floater('+' + c.v, c.x, c.y - 20, '#ffe28a', 9); spark(c.x, c.y - 6, 26, '#ffe070', 34);
         G.banner = { name: 'Treasure!', sub: '+' + c.v + ' shells' }; G.bannerT = 3; G.bannerAt = G.t;
@@ -738,7 +739,7 @@
     G.inLodge = playing && !G.nearRaft && !crack.active && OG.lodge.inside(o);
     if (G.padPaused && G.state !== 'pause') G.padPaused = false;
     if (G.xnear && G.xnear.kind === 'pal' && G.xnear.ref.friend && o.y <= SURF + 4 && G.pouch.length) G.xnear = null;   // keep A for cracking shells
-    G.lnear = playing && !G.nearRaft && !crack.active && !G.nap && !chz && !G.air && !G.xnear ? (OG.lodge.nearest(o, G) || OG.struct.nearest(o) || OG.family.nearest(o, G)) : null;
+    G.lnear = playing && !G.nearRaft && !crack.active && !G.nap && !chz && !G.air && !G.xnear ? (OG.lodge.nearest(o, G) || OG.struct.nearest(o) || OG.zones.nearest(o) || OG.family.nearest(o, G)) : null;
     if (G.lnear) { G.actLabel = G.lnear.what === 'build' ? 'Build' : G.lnear.what === 'chisel' ? 'Chisel' : G.lnear.what === 'lever' ? 'Pull' : G.lnear.what === 'wife' ? 'Talk' : G.lnear.what.indexOf('enter') === 0 ? 'Enter' : G.lnear.what === 'stock' ? 'Stock' : 'Take'; G.actDim = false; G.throwLabel = 'Nap'; if (inp.actionPressed) { OG.lodge.act(G.lnear, xapi, G); inp.actionPressed = false; } }
     if (G.xnear) { G.actLabel = G.xnear.kind === 'pal' ? 'Say hi' : 'Dig!'; G.actDim = false; if (inp.actionPressed) { OG.extras.act(G.xnear, xapi, G, o); inp.actionPressed = false; } }
     if (!G.nearRaft && !G.inLodge && G.nap) G.nap = null;
@@ -846,7 +847,7 @@
         G.lowT -= dt;
         if (G.lowT <= 0) { G.lowT = 1.2; OG.audio.warn(); inp.rumble(0.3, 0, 90); }
       }
-      G.belly = Math.max(0, G.belly - dt / ((crack.active ? 300 : G.nap ? 1e9 : 160) * (1 + 0.15 * homeCount()) * (1 + 0.2 * (G.up.fur - 1)) * OG.lodge.bellyMul() * OG.danger.bellyMul() * OG.danger.coldMul(o.x) * OG.weather.bellyMul(o)));
+      G.belly = Math.max(0, G.belly - dt / ((crack.active ? 300 : G.nap ? 1e9 : 160) * (1 + 0.15 * homeCount()) * (1 + 0.2 * (G.up.fur - 1)) * OG.lodge.bellyMul() * OG.zones.bellyMul() * OG.danger.bellyMul() * OG.danger.coldMul(o.x) * OG.weather.bellyMul(o)));
       if (sparkle) {
         G.sparkT -= dt;
         if (G.sparkT <= 0) { G.sparkT = 0.09; spark(o.x + (Math.random() - 0.5) * 24, o.y + (Math.random() - 0.5) * 10, 1, '#fff0a0', 6); }
@@ -1087,6 +1088,7 @@
     OG.lodge.draw(ctx, cam, t, G);
     OG.moves.drawWorld(ctx, cam, t, G);
     OG.struct.draw(ctx, cam, t, G);
+    OG.zones.draw(ctx, cam, t, G);
     OG.family.draw(ctx, cam, t, G);
     OG.eggs.draw(ctx, cam, t, G);
     OG.danger.draw(ctx, cam, t, G);
@@ -1106,7 +1108,7 @@
     OG.struct.front(ctx, cam, t, G, otter);
     OG.weather.front(ctx, cam, t);
     }
-    if (G.state !== 'title') { OG.hud.draw(ctx, G, t); OG.family.hud(ctx, G, t); }
+    if (G.state !== 'title' && !OG.zones.active(G)) { OG.hud.draw(ctx, G, t); OG.family.hud(ctx, G, t); }
     if (G.state === 'play' && !crack.active && !G.room && !G.air) {
       if (G.nearRaft) OG.hud.prompt(ctx, pos.sx, pos.sy, G, t, 'shop');
       else if (G.xnear) OG.extras.prompt(ctx, cam, t, G, G.xnear);

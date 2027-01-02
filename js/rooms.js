@@ -14,7 +14,7 @@
   const lodgeW = () => [290, 370, 450, 530][L().lv.den - 1];
   // the aquarium grows with its level: a lobby with the nests on the left, then the tank
   const aquaGeom = () => { const lv = L().lv.aqua, n = Eg().slotCount(), tx = Math.max(206, 66 + n * 34 + 22), tw = 300 + 100 * Math.max(0, lv - 2); return { tx, tw, w: tx + tw + 14 }; };
-  R.width = (id) => (id === 'aqua' ? aquaGeom().w : lodgeW());
+  R.width = (id) => (id.indexOf('z:') === 0 ? VW : id === 'aqua' ? aquaGeom().w : lodgeW());
 
   R.enter = function (id, G, api) { if (R.trans) return; R.trans = { t: 0, id, dir: 'in' }; api.sfx('whoosh'); };
   R.leave = function () { if (!R.trans) R.trans = { t: 0, id: null, dir: 'out' }; };
@@ -44,12 +44,13 @@
       const tr = R.trans; tr.t += dt;
       if (tr.t >= 0.3 && !tr.sw) {
         tr.sw = true;
-        if (tr.dir === 'in') { G.room = tr.id; P.x = 30; P.y = 140; P.vx = P.vy = 0; P.face = 1; R.nap = null; R.mapOpen = false; if (tr.id === 'lodge') L().refill(api); }
-        else { const id = G.room; G.room = null; R.nap = null; api.exitTo(id === 'aqua' ? L().AQX : L().LX); }
+        if (tr.dir === 'in') { G.room = tr.id; P.x = 30; P.y = 140; P.vx = P.vy = 0; P.face = 1; R.nap = null; R.mapOpen = false; if (tr.id === 'lodge') L().refill(api); if (tr.id.indexOf('z:') === 0) OG.zones.begin(tr.id.slice(2)); }
+        else { const id = G.room; G.room = null; R.nap = null; api.exitTo(id.indexOf('z:') === 0 ? OG.zones.exitX(id) : id === 'aqua' ? L().AQX : L().LX); }
       }
       if (tr.t >= 0.6) R.trans = null;
       return;
     }
+    if (OG.zones.active(G)) { OG.zones.update(dt, inp, G, api); return; }
     const w = R.width(G.room);
     const boost = inp.boost, sp = 62 * (1 + 0.12 * (G.up.speed - 1)) * (boost ? 1.5 : 1) * OG.danger.speedMul() * 0.85;
     let ix = inp.x, iy = inp.y;
@@ -354,6 +355,7 @@
   R.draw = function (ctx, cam, t, G) {
     ctx.fillStyle = '#0a2a3e'; ctx.fillRect(0, 0, VW, VH);
     if (!G.room) return;
+    if (OG.zones.active(G)) { OG.zones.room(ctx, t, G); return; }
     const w = R.width(G.room); cam.y = 0; cam.x = w > VW ? clamp(R.pos.x - VW / 2 + R.pos.face * 20, 0, w - VW) : -(VW - w) / 2;
     if (G.room === 'lodge') { lodgeBack(ctx, cam, t, G); for (const s of stations(G)) station(ctx, s, cam, t, G); nursery(ctx, cam, t, G); }
     else { aquaBack(ctx, cam, t, G); for (const s of stations(G)) station(ctx, s, cam, t, G); drawCre(ctx, cam, t, G); }

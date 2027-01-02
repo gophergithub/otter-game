@@ -38,10 +38,10 @@
   };
   M.dump = () => ({ s: M.style, d: Object.keys(M.decor), b: M.best, n: M.nTricks });
   M.load = (d) => { if (!d) return; M.style = clamp(Math.round(+d.s || 0), 0, 99999); M.decor = {}; (d.d || []).forEach((k) => { if (DECOR.some((q) => q.id === k)) M.decor[k] = 1; }); M.best = +d.b || 0; M.nTricks = +d.n || 0; };
-  M.styleMul = () => 1 + (M.has('banner') ? 0.2 : 0);
+  M.styleMul = () => 1 + (M.has('banner') ? 0.2 : 0) + (OG.zones && OG.zones.perk('reef') ? 0.25 : 0);
   const lv = (k) => (M.upg ? M.upg[k] - 1 : 0);
   const dashCD = () => (M.has('streamers') ? 1.3 : 2.4) * (1 - 0.13 * lv('sprint')), sonarCD = () => (M.has('chandelier') ? 2.6 : 5) * (1 - 0.1 * lv('echo')), markT = () => (M.has('chandelier') ? 10 : 6) + 1.5 * lv('echo');
-  const sonarR = () => 190 + 35 * lv('echo');
+  const sonarR = () => 190 + 35 * lv('echo') + (OG.zones && OG.zones.perk('ruins') ? 45 : 0);
 
   // ---------- air tricks ----------
   const TRICKS = {
