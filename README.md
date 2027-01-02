@@ -148,3 +148,9 @@ Code: `js/struct.js`; the flattened building sites are `SITES` in `js/art.js`.
 - Warren, Temple and Ice Palace are dark inside (darker with depth); light radius comes from the jelly, the Warm Lantern and the nap buff.
 - Costs climb more steeply: upgrade, Home Raft and lodge-piece prices (shells and materials) roughly doubled at higher levels, common materials are scarcer, food respawns slower, material bag cap is 24.
 - Replenishing: plain materials regrow after 35 min, chisel veins after 60 min, chests after 1 hour, food and air bubbles in a few minutes.
+
+## v0.17 - Marina and the family
+- **Find her:** a shy girl otter (Marina) lives in the big cave in Shipwreck Bay. Talk to her (A), bring her 3 tasty snacks (urchin or better), then 2 Glow Pearls for a necklace, and have a Home Den built. Then the wedding happens and she moves into the lodge (and swims around it outside).
+- **Happiness:** fades slowly in real time (even while you are away, never below 15%). Give her snacks (better snacks, more happiness) or a cuddle. Happy (50%+): pups dig faster; very happy (75%+): she restocks the pantry.
+- **Family tab** (lodge menu and Home Raft): **Kelp Garden** (she grows materials; harvest it in the lodge), **Pearl Vanity** (slower happiness loss, gifts count more), **Family Nook** (up to 3 kids who swim around with her and find shells).
+- Code: `js/family.js`; save key `fm`. Her name is `F.NAME` in that file.

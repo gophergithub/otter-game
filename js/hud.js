@@ -117,6 +117,7 @@
     if (OG.lodge) OG.lodge.map(ctx, X, y0, h, G);
     if (OG.danger) OG.danger.map(ctx, X, y0);
     if (OG.shore) OG.shore.map(ctx, X, y0);
+    if (OG.family) OG.family.map(ctx, X, y0, G);
     ctx.globalAlpha = 1;
   };
 

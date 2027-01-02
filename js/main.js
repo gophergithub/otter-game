@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.16.0';
+  OG.VERSION = '0.17.0';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -100,9 +100,10 @@
     try { if (!old && sv && sv.eg) OG.eggs.load(sv.eg); } catch (_) {}
     try { if (!old && sv && sv.mv) OG.moves.load(sv.mv); } catch (_) {}
     try { if (!old && sv && sv.st) OG.struct.load(sv.st); } catch (_) {}
+    try { if (!old && sv && sv.fm) OG.family.load(sv.fm); } catch (_) {}
   } catch (_) {}
   applyUps();
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up, home: G.home, pile: G.pile, pups: G.pups.map((p) => (p.st === 2 ? 2 : 0)), chests: OG.chests.filter((c) => c.open).map((c) => c.id), chestT: OG.chests.reduce((m, c) => { if (c.open) m[c.id] = c.at || Date.now(); return m; }, {}), rafts: G.visited.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), ex: OG.extras.dump(), lodge: OG.lodge.dump(), shore: OG.shore.dump(), eg: OG.eggs.dump(), mv: OG.moves.dump(), st: OG.struct.dump() })); } catch (_) {} }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up, home: G.home, pile: G.pile, pups: G.pups.map((p) => (p.st === 2 ? 2 : 0)), chests: OG.chests.filter((c) => c.open).map((c) => c.id), chestT: OG.chests.reduce((m, c) => { if (c.open) m[c.id] = c.at || Date.now(); return m; }, {}), rafts: G.visited.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), ex: OG.extras.dump(), lodge: OG.lodge.dump(), shore: OG.shore.dump(), eg: OG.eggs.dump(), mv: OG.moves.dump(), st: OG.struct.dump(), fm: OG.family.dump() })); } catch (_) {} }
   const toast = (s) => { G.toast = s; G.toastT = 2.6; };
 
   const MAXV = 62, BOOST = 1.7, BREATH_SECS = 32;
@@ -524,7 +525,7 @@
     pouch: [{ wood: 3 }, { kelp: 4 }, { coral: 4, plank: 2 }], crack: [{ wood: 3 }, { coral: 3 }, { stone: 4 }], net: [{ coral: 2 }, { plank: 3 }, { stone: 3, pearl: 2 }],
     nose: [{ pearl: 2 }, { pearl: 3, coral: 2 }, { pearl: 5, ice: 3 }], toss: [{ wood: 2, kelp: 2 }, { plank: 3 }, { ice: 4 }],
   };
-  const TABS = { mastery: 'Mastery', swim: 'Swim', food: 'Food', home: 'Home', go: 'Travel', build: 'Lodge', craft: 'Craft', style: 'Style' };
+  const TABS = { mastery: 'Mastery', swim: 'Swim', food: 'Food', home: 'Home', go: 'Travel', build: 'Lodge', craft: 'Craft', family: 'Family', style: 'Style' };
   OG.TABS = TABS;
   function buildRows() {
     const rs = [], lockOf = (u) => (u.req && G.up[u.req.id] < u.req.lvl ? u.req : null);
@@ -533,12 +534,13 @@
       const um = u && UPMATS[id] && lvl < max ? UPMATS[id][lvl - 1] : null;
       return { id, name, lvl, max, mats: um ? OG.lodge.matRows(um) : [], um, cost: lvl >= max ? 0 : costArr[lvl - 1], desc: lk ? 'Needs ' + lk.name + ' level ' + lk.lvl : lvl >= max ? 'All done!' : descArr[lvl - 1], locked: !!lk };
     };
-    G.pages = G.lodgeMenu ? ['build', 'craft', 'style'] : G.raftIdx === 0 ? ['swim', 'food', 'mastery', 'home', 'build', 'craft', 'style', 'go'] : ['swim', 'food', 'mastery', 'go'];
+    G.pages = G.lodgeMenu ? ['build', 'craft'].concat(OG.family.married() ? ['family'] : [], ['style']) : G.raftIdx === 0 ? ['swim', 'food', 'mastery', 'home', 'build', 'craft'].concat(OG.family.married() ? ['family'] : [], ['style', 'go']) : ['swim', 'food', 'mastery', 'go'];
     if (G.page >= G.pages.length || G.page < 0) G.page = 0;
     const pg = G.pages[G.page];
     if (pg === 'swim' || pg === 'food' || pg === 'mastery') UPS.filter((u) => u.tab === pg).forEach((u) => rs.push(row(u.id, u.name, G.up[u.id], u.max, u.cost, u.desc, u)));
     else if (pg === 'build') OG.lodge.rows(G).forEach((r) => rs.push(r));
-    else if (pg === 'craft') OG.lodge.rows(G, true).forEach((r) => rs.push(r));
+    else if (pg === 'craft') OG.lodge.rows(G, 'craft').forEach((r) => rs.push(r));
+    else if (pg === 'family') OG.lodge.rows(G, 'fam').forEach((r) => rs.push(r));
     else if (pg === 'style') OG.moves.rows(G).forEach((r) => rs.push(r));
     else if (pg === 'home') {
       rs.push({ id: 'feed', name: 'Feed the pups', n: homePupsList().length, desc: homePupsList().length ? 'Give a snack. Happy pups dig up shells!' : 'Bring baby otters home first' });
@@ -703,7 +705,7 @@
     } else if (inp.pausePressed) { G.state = 'pause'; OG.audio.ui(); return; }
 
     G.t += dt;
-    OG.lodge.tick(dt, G, xapi); OG.eggs.update(dt, otter, G, xapi, G.state === 'play');
+    OG.lodge.tick(dt, G, xapi); OG.family.tick(dt, G, xapi); OG.eggs.update(dt, otter, G, xapi, G.state === 'play');
     if (G.room || OG.rooms.trans) { OG.rooms.update(dt, inp, G, xapi); tickFx(dt); OG.audio.update(otter.x, otter.y, dt, false, 0, false); return; }
     const o = otter, playing = G.state === 'play';
     if (playing && G.hintT > 0) G.hintT -= dt;
@@ -726,8 +728,8 @@
     G.inLodge = playing && !G.nearRaft && !crack.active && OG.lodge.inside(o);
     if (G.padPaused && G.state !== 'pause') G.padPaused = false;
     if (G.xnear && G.xnear.kind === 'pal' && G.xnear.ref.friend && o.y <= SURF + 4 && G.pouch.length) G.xnear = null;   // keep A for cracking shells
-    G.lnear = playing && !G.nearRaft && !crack.active && !G.nap && !chz && !G.air && !G.xnear ? (OG.lodge.nearest(o, G) || OG.struct.nearest(o)) : null;
-    if (G.lnear) { G.actLabel = G.lnear.what === 'build' ? 'Build' : G.lnear.what === 'chisel' ? 'Chisel' : G.lnear.what === 'lever' ? 'Pull' : G.lnear.what.indexOf('enter') === 0 ? 'Enter' : G.lnear.what === 'stock' ? 'Stock' : 'Take'; G.actDim = false; G.throwLabel = 'Nap'; if (inp.actionPressed) { OG.lodge.act(G.lnear, xapi, G); inp.actionPressed = false; } }
+    G.lnear = playing && !G.nearRaft && !crack.active && !G.nap && !chz && !G.air && !G.xnear ? (OG.lodge.nearest(o, G) || OG.struct.nearest(o) || OG.family.nearest(o, G)) : null;
+    if (G.lnear) { G.actLabel = G.lnear.what === 'build' ? 'Build' : G.lnear.what === 'chisel' ? 'Chisel' : G.lnear.what === 'lever' ? 'Pull' : G.lnear.what === 'wife' ? 'Talk' : G.lnear.what.indexOf('enter') === 0 ? 'Enter' : G.lnear.what === 'stock' ? 'Stock' : 'Take'; G.actDim = false; G.throwLabel = 'Nap'; if (inp.actionPressed) { OG.lodge.act(G.lnear, xapi, G); inp.actionPressed = false; } }
     if (G.xnear) { G.actLabel = G.xnear.kind === 'pal' ? 'Say hi' : 'Dig!'; G.actDim = false; if (inp.actionPressed) { OG.extras.act(G.xnear, xapi, G, o); inp.actionPressed = false; } }
     if (!G.nearRaft && !G.inLodge && G.nap) G.nap = null;
     if (playing && G.nearRaft && !crack.active && !G.nap && !chz && inp.actionPressed) { G.lodgeMenu = false; G.state = 'shop'; G.navPrev = 0; G.navX = 0; G.page = 0; G.sel = 0; G.rows = buildRows(); G.toastT = 0; G.bannerT = 0; OG.audio.ui(); return; }
@@ -805,7 +807,7 @@
     OG.lodge.update(dt, o, G, xapi, playing);
     OG.danger.update(dt, o, G, xapi, playing);
     OG.abyss.update(dt, o, G, xapi, playing);
-    OG.struct.update(dt, o, G, xapi, playing);
+    OG.struct.update(dt, o, G, xapi, playing); OG.family.update(dt, o, G, xapi, playing);
     OG.weather.update(dt, o, G, xapi, playing);
     OG.shore.update(dt, o, G, xapi, playing);
     updateWorldLife(dt, playing);
@@ -1075,6 +1077,7 @@
     OG.lodge.draw(ctx, cam, t, G);
     OG.moves.drawWorld(ctx, cam, t, G);
     OG.struct.draw(ctx, cam, t, G);
+    OG.family.draw(ctx, cam, t, G);
     OG.eggs.draw(ctx, cam, t, G);
     OG.danger.draw(ctx, cam, t, G);
     OG.abyss.draw(ctx, cam, t, G);
@@ -1093,7 +1096,7 @@
     OG.struct.front(ctx, cam, t, G, otter);
     OG.weather.front(ctx, cam, t);
     }
-    if (G.state !== 'title') OG.hud.draw(ctx, G, t);
+    if (G.state !== 'title') { OG.hud.draw(ctx, G, t); OG.family.hud(ctx, G, t); }
     if (G.state === 'play' && !crack.active && !G.room && !G.air) {
       if (G.nearRaft) OG.hud.prompt(ctx, pos.sx, pos.sy, G, t, 'shop');
       else if (G.xnear) OG.extras.prompt(ctx, cam, t, G, G.xnear);

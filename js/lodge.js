@@ -21,7 +21,7 @@
   ];
   L.MATS = MATS;
   L.mats = {}; MATS.forEach((m) => { L.mats[m.id] = 0; });
-  L.lv = { den: 1, beds: 1, pantry: 1, table: 1, lamp: 1, shop: 1, aqua: 1, glow: 1, charm: 1 };
+  L.lv = { den: 1, beds: 1, pantry: 1, table: 1, lamp: 1, shop: 1, aqua: 1, glow: 1, charm: 1, garden: 1, vanity: 1, nook: 1 };
   L.salves = 0; L.salveMax = () => L.lv.shop - 1;
   L.pantry = [];
   L.buff = { t: 0, spd: 1, belly: 1 };
@@ -67,13 +67,28 @@
       { m: { coral: 10, stone: 8, plank: 5 }, s: 140, need: 3, d: 'Steam vents and lava hurt much less' },
       { m: { ice: 10, void: 4, stone: 10 }, s: 360, need: 4, d: 'Almost fireproof! Vents and lava barely sting' }] },
   );
+  // Marina's things (shown on the Family tab once you are married)
+  PIECES.push(
+    { id: 'garden', name: 'Kelp Garden', max: 4, steps: [
+      { m: { kelp: 7, coral: 6, wood: 5 }, s: 80, need: 2, d: 'Marina grows a few materials for you to harvest' },
+      { m: { kelp: 11, coral: 9, pearl: 5 }, s: 200, need: 3, d: 'A bigger garden: faster, with planks and pearls' },
+      { m: { coral: 13, stone: 9, pearl: 9 }, s: 420, need: 4, d: 'A lush garden that even grows stone and ice' }] },
+    { id: 'vanity', name: 'Pearl Vanity', max: 4, steps: [
+      { m: { coral: 7, pearl: 5 }, s: 90, need: 2, d: 'Marina stays happy longer and loves gifts more' },
+      { m: { pearl: 9, plank: 7, ice: 5 }, s: 230, need: 3, d: 'Happiness fades even more slowly' },
+      { m: { pearl: 13, ice: 9, stone: 9 }, s: 460, need: 4, d: 'A royal vanity. She glows with joy' }] },
+    { id: 'nook', name: 'Family Nook', max: 4, steps: [
+      { m: { kelp: 9, wood: 7, coral: 5 }, s: 120, need: 2, d: 'A cosy nook for your first child' },
+      { m: { kelp: 13, plank: 9, pearl: 6 }, s: 290, need: 3, d: 'A second child joins the family' },
+      { m: { pearl: 11, stone: 9, ice: 7, coral: 11 }, s: 520, need: 4, d: 'A third child! The kids find shells as they play' }] },
+  );
   L.PIECES = PIECES;
   L.charmMul = () => [1, 0.6, 0.35][L.lv.charm - 1];
   L.glowR = () => 38 + 22 * (L.lv.glow - 1) + 10 * (L.lv.lamp - 1) + (L.buff.t > 0 ? 24 : 0);
   const PCAP = [0, 3, 6, 9];
   L.pantryCap = () => PCAP[L.lv.pantry - 1];
   L.bedCount = () => [0, 2, 4, 6][L.lv.beds - 1];
-  L.digMul = () => 1 - 0.15 * (L.lv.beds - 1);
+  L.digMul = () => (1 - 0.15 * (L.lv.beds - 1)) * (OG.family ? OG.family.digMul() : 1);
   L.speedMul = () => (L.buff.t > 0 ? L.buff.spd : 1);
   L.bellyMul = () => (L.buff.t > 0 ? L.buff.belly : 1);
 
@@ -160,9 +175,10 @@
   };
 
   // ---------- building ----------
-  const CRAFT = ['glow', 'charm'];
-  L.rows = function (G, craft) {
-    return PIECES.filter((p) => CRAFT.includes(p.id) === !!craft).map((p) => {
+  const CRAFT = ['glow', 'charm'], FAM = ['garden', 'vanity', 'nook'];
+  L.rows = function (G, kind) {
+    const grp = (id) => (CRAFT.includes(id) ? 'craft' : FAM.includes(id) ? 'fam' : 'build');
+    return PIECES.filter((p) => grp(p.id) === (kind || 'build')).map((p) => {
       const lvl = L.lv[p.id], max = lvl >= p.max, st = max ? null : p.steps[lvl - 1];
       const mats = st ? Object.keys(st.m).map((id) => ({ id, n: st.m[id], have: L.mats[id] })) : [];
       const lockDen = st && L.lv.den < st.need && p.id !== 'den';
@@ -207,6 +223,7 @@
     else if (n.what === 'enter-aqua') api.enter('aqua');
     else if (n.what === 'chisel') L.startChisel(n.node, api, G);
     else if (n.what === 'lever') OG.struct.act(n, api, G);
+    else if (n.what === 'wife') OG.family.act(n, api, G);
     else api.openBuild();
   };
   L.refill = function (api) { if (L.salves < L.salveMax()) { L.salves = L.salveMax(); if (api) api.toast('Kelp salves restocked'); } };
@@ -469,6 +486,9 @@
     else if (id === 'pantry') { ctx.fillStyle = '#8a5f32'; ctx.fillRect(-4.2, -4.6, 8.4, 9.2); ctx.strokeRect(-4.2, -4.6, 8.4, 9.2); ctx.beginPath(); ctx.moveTo(-4.2, -0.4); ctx.lineTo(4.2, -0.4); ctx.stroke(); OG.drawClam(ctx, -1.6, -1.6, 0.4, undefined, true); OG.drawClam(ctx, 1.8, 3.2, 0.4, undefined, true); }
     else if (id === 'table') { ctx.fillStyle = '#efe0b0'; ctx.beginPath(); ctx.roundRect(-5, -3, 10, 6, 0.8); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#c0452e'; ctx.beginPath(); ctx.moveTo(-1.4, -1.4); ctx.lineTo(1.6, 1.4); ctx.moveTo(1.6, -1.4); ctx.lineTo(-1.4, 1.4); ctx.stroke(); }
     else if (id === 'glow') { const g = ctx.createRadialGradient(0, -1, 0.5, 0, -1, 8); g.addColorStop(0, 'rgba(160,255,230,0.9)'); g.addColorStop(1, 'rgba(90,220,200,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -1, 8, 0, TAU); ctx.fill(); ctx.fillStyle = '#c8fff0'; ctx.beginPath(); ctx.arc(0, -1, 3.6, Math.PI, 0); ctx.fill(); ctx.strokeStyle = '#8af0d8'; for (let k = -2; k <= 2; k += 2) { ctx.beginPath(); ctx.moveTo(k, -1); ctx.lineTo(k * 1.3, 4); ctx.stroke(); } }
+    else if (id === 'garden') { ctx.fillStyle = '#8a5f32'; ctx.fillRect(-5, 1.5, 10, 3.6); ctx.strokeRect(-5, 1.5, 10, 3.6); ctx.strokeStyle = '#3f9f5a'; ctx.lineWidth = 1.1; for (const k of [-3, 0, 3]) { ctx.beginPath(); ctx.moveTo(k, 1.5); ctx.quadraticCurveTo(k + 1.5, -2, k, -5); ctx.stroke(); } }
+    else if (id === 'vanity') { ctx.fillStyle = '#bfe9ff'; ctx.beginPath(); ctx.ellipse(0, -1, 3.8, 4.8, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = '#d9b784'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-1.4, -2.4, 1, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffd0e8'; ctx.fillRect(-4, 4.2, 8, 1.6); }
+    else if (id === 'nook') { ctx.fillStyle = '#c59a62'; ctx.beginPath(); ctx.roundRect(-5.5, 0, 11, 4.6, 1.4); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ff9fc4'; ctx.beginPath(); ctx.arc(0, -0.6, 2.6, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#8a5a36'; ctx.beginPath(); ctx.arc(0, -1.6, 1.8, 0, TAU); ctx.fill(); }
     else if (id === 'charm') { ctx.fillStyle = '#ff8a4a'; ctx.beginPath(); ctx.moveTo(0, -5); ctx.quadraticCurveTo(6, 0, 0, 5); ctx.quadraticCurveTo(-6, 0, 0, -5); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.arc(0, 0.6, 1.8, 0, TAU); ctx.fill(); }
     else { const g = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 7); g.addColorStop(0, 'rgba(255,240,170,0.9)'); g.addColorStop(1, 'rgba(255,200,90,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 7, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffd98a'; ctx.strokeStyle = '#8a5a20'; ctx.beginPath(); ctx.roundRect(-2.6, -3, 5.2, 6, 1.6); ctx.fill(); ctx.stroke(); }
   };

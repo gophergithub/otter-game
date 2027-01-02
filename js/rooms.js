@@ -24,6 +24,7 @@
       const lv = L().lv;
       st.push({ k: 'door', x: 24, label: 'Go out' }, { k: 'bench', x: 64, label: 'Build' }, { k: 'pantry', x: 104, label: 'Pantry' }, { k: 'hearth', x: 140 + (w - 290) * 0.3, label: 'Rest' });
       if (lv.table >= 2) st.push({ k: 'table', x: w - 120, label: 'Map' });
+      if (OG.family.married()) { const F = OG.family; st.push({ k: 'wife', x: 188 + (w - 370) * 0.22, label: 'Talk' }, { k: 'garden', x: w - 158, label: F.gardenStock() ? 'Harvest' : 'Garden' }, { k: 'vanity', x: w - 80, label: 'Mirror' }, { k: 'nook', x: w - 40, label: F.nookStock() ? 'Collect' : 'Nook' }); }
     } else {
       st.push({ k: 'door', x: 24, label: 'Go out' });
       for (let i = 0; i < Eg().slotCount(); i++) st.push({ k: 'slot', i, x: 66 + i * 34, label: 'Egg' });
@@ -110,6 +111,10 @@
     if (n.k === 'pantry') return L().act({ what: L().pantry.length && !G.pouch.length ? 'take' : 'stock' }, api, G);
     if (n.k === 'hearth') return startNap(G, api);
     if (n.k === 'table') { R.mapOpen = true; api.sfx('ui'); return; }
+    if (n.k === 'wife') return OG.family.talk(api, G);
+    if (n.k === 'garden') return OG.family.harvest(api, G);
+    if (n.k === 'nook') return OG.family.collectNook(api, G);
+    if (n.k === 'vanity') { api.toast(L().lv.vanity < 2 ? 'Build the Pearl Vanity for ' + OG.family.NAME : OG.family.NAME + ' is ' + OG.family.mood().toLowerCase() + ' (' + Math.round(OG.family.st.happy * 100) + '%)'); return; }
     if (n.k === 'pup') { if (api.feedPup(n.p)) api.save(); return; }
     if (n.k === 'slot') {
       const sl = Eq.slots[n.i];
@@ -232,6 +237,23 @@
       ctx.fillStyle = '#efe0b0'; ctx.strokeStyle = '#a88a4a'; ctx.beginPath(); ctx.roundRect(x - 15, 121, 30, 8, 1); ctx.fill(); ctx.stroke();
       ctx.strokeStyle = '#c0452e'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(x + 3, 123); ctx.lineTo(x + 8, 127); ctx.moveTo(x + 8, 123); ctx.lineTo(x + 3, 127); ctx.stroke();
       ctx.fillStyle = '#6fb0d8'; ctx.fillRect(x - 13, 123, 8, 4); ctx.fillStyle = '#7fae6a'; ctx.fillRect(x - 5, 123, 5, 4);
+    } else if (s.k === 'wife') {
+      const F = OG.family; F.drawOtter(ctx, x, 140 + Math.sin(t * 1.4) * 1.5, -1, t, 1.15, true);
+      const hp = F.st.happy; for (let k = 0; k < 3; k++) { const u = (t * 0.35 + k / 3) % 1; if (hp > 0.4 - k * 0.1) F.heart(ctx, x + Math.sin(u * 6 + k) * 6, 122 - u * 20, 2 * (1 - u * 0.4), 'rgba(255,120,170,' + (1 - u) + ')'); }
+    } else if (s.k === 'garden') {
+      const lvg = lv.garden, F = OG.family, n = F.gardenStock();
+      ctx.fillStyle = '#8a5f32'; ctx.strokeStyle = '#3e2a16'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.roundRect(x - 20, 144, 40, 14, 1.5); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#4a3420'; ctx.fillRect(x - 18, 145, 36, 4);
+      for (let k = 0; k < (lvg >= 2 ? 3 + lvg : 0); k++) { const px = x - 15 + k * (30 / (2 + lvg)), hh = 8 + ((k * 7) % 9) + lvg * 2; ctx.strokeStyle = k % 2 ? '#3f9f5a' : '#5fbf78'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, 146); ctx.quadraticCurveTo(px + Math.sin(t * 1.5 + k) * 3, 146 - hh * 0.6, px + Math.sin(t * 1.5 + k + 1) * 3.4, 146 - hh); ctx.stroke(); if (lvg >= 3 && k % 2) { ctx.fillStyle = '#ff8fae'; ctx.beginPath(); ctx.arc(px + Math.sin(t * 1.5 + k + 1) * 3.4, 146 - hh, 2, 0, TAU); ctx.fill(); } }
+      if (lvg < 2) OG.hud._h.text(ctx, 'empty', x, 152, 4.2, 'rgba(255,255,255,0.55)', 'center');
+      if (n) { ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.beginPath(); ctx.arc(x, 118 + Math.sin(t * 4) * 1.2, 5.4, 0, TAU); ctx.fill(); OG.hud._h.text(ctx, 'x' + n, x, 118.5 + Math.sin(t * 4) * 1.2, 4.6, '#2d6a3a', 'center'); }
+    } else if (s.k === 'vanity') {
+      const lvv = lv.vanity; ctx.fillStyle = '#9a6a3a'; ctx.strokeStyle = '#3e2a16'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.roundRect(x - 13, 140, 26, 18, 1.5); ctx.fill(); ctx.stroke();
+      if (lvv >= 2) { ctx.fillStyle = 'rgba(190,235,255,0.85)'; ctx.strokeStyle = '#d9b784'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(x, 116, 10, 14, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.ellipse(x - 3.4, 111, 1.6, 5, 0.4, 0, TAU); ctx.fill(); for (let k = 0; k < lvv; k++) { ctx.fillStyle = '#fff6ff'; ctx.beginPath(); ctx.arc(x - 8 + k * 5.4, 139, 1.8, 0, TAU); ctx.fill(); } } else OG.hud._h.text(ctx, 'empty', x, 150, 4.2, 'rgba(255,255,255,0.55)', 'center');
+    } else if (s.k === 'nook') {
+      const kids = OG.family.kids(), n = OG.family.nookStock(); ctx.fillStyle = '#c59a62'; ctx.strokeStyle = '#3e2a16'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.roundRect(x - 17, 144, 34, 14, 3); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffb0cc'; ctx.fillRect(x - 15, 146, 30, 4);
+      for (let k = 0; k < kids; k++) OG.family.drawOtter(ctx, x - 9 + k * 9, 141 + Math.sin(t * 2 + k * 1.7) * 2, 1, t + k, 0.5, false);
+      if (!kids) OG.hud._h.text(ctx, 'empty', x, 152, 4.2, 'rgba(255,255,255,0.6)', 'center');
+      if (n) { ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.beginPath(); ctx.arc(x, 124 + Math.sin(t * 4) * 1.2, 5.4, 0, TAU); ctx.fill(); OG.hud._h.text(ctx, '' + n, x, 124.5 + Math.sin(t * 4) * 1.2, 4.6, '#a06a10', 'center'); }
     } else if (s.k === 'slot') {
       const sl = Eg().slots[s.i];
       ctx.fillStyle = '#6a4a28'; ctx.strokeStyle = '#3a2610'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.roundRect(x - 13, 124, 26, 6, 2); ctx.fill(); ctx.stroke();
