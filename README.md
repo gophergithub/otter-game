@@ -172,3 +172,9 @@ Five enterable places, each with a minigame, a prize chest (refills every 20 min
 - **Glyph Chamber** (Sunken Ruins): Glyph Echo - repeat the glyph sequence. Perk: longer sonar.
 - **Ice Hut** (Frosty Bay): Snowball Gallery - hit penguins, spare the pup. Perk: belly drains 12% slower.
 Press A at a door to go in, X to leave. Code: js/zones.js.
+
+## v0.20 - Land
+- Climb onto any shore islet and press A at the little sign to walk inland. Seven islands, one per biome, each with its own look (palms, kelp woods, blossoms, driftwood pines, glowing mushrooms, old stones, frosty pines).
+- Shake trees for **Timber**, tap golden resin trees three times for **Amber**, dig **Moss** from mossy rocks, forage berries (fills your belly), pet the critters for the odd shell, and find the chest at the far end. Everything regrows after a while of play.
+- New Craft pieces: **Amber Lantern** (wider glow in the dark) and **Mossy Bedding** (pups get happier from snacks).
+- The Timber/Amber/Moss counts show with your other materials. Press X to hop back to the beach. Code: js/land.js.

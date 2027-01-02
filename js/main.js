@@ -4,7 +4,7 @@
   'use strict';
   const OG = window.OG;
   const { VW, VH, W, SURF, MAXCX, MAXCY } = OG.C;
-  OG.VERSION = '0.19.0';
+  OG.VERSION = '0.20.0';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -103,9 +103,10 @@
     try { if (!old && sv && sv.st) OG.struct.load(sv.st); } catch (_) {}
     try { if (!old && sv && sv.fm) OG.family.load(sv.fm); } catch (_) {}
     try { if (!old && sv && sv.zn) OG.zones.load(sv.zn); } catch (_) {}
+    try { if (!old && sv && sv.ld) OG.land.load(sv.ld); } catch (_) {}
   } catch (_) {}
   applyUps();
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up, home: G.home, pile: G.pile, pups: G.pups.map((p) => (p.st === 2 ? 2 : 0)), chests: OG.chests.filter((c) => c.open).map((c) => c.id), chestT: OG.chests.reduce((m, c) => { if (c.open) m[c.id] = c.at || OG.playMs; return m; }, {}), rafts: G.visited.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), ex: OG.extras.dump(), lodge: OG.lodge.dump(), shore: OG.shore.dump(), eg: OG.eggs.dump(), mv: OG.moves.dump(), st: OG.struct.dump(), fm: OG.family.dump(), zn: OG.zones.dump(), pm: Math.round(OG.playMs) })); } catch (_) {} }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shells: G.shells, up: G.up, home: G.home, pile: G.pile, pups: G.pups.map((p) => (p.st === 2 ? 2 : 0)), chests: OG.chests.filter((c) => c.open).map((c) => c.id), chestT: OG.chests.reduce((m, c) => { if (c.open) m[c.id] = c.at || OG.playMs; return m; }, {}), rafts: G.visited.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), ex: OG.extras.dump(), lodge: OG.lodge.dump(), shore: OG.shore.dump(), eg: OG.eggs.dump(), mv: OG.moves.dump(), st: OG.struct.dump(), fm: OG.family.dump(), zn: OG.zones.dump(), ld: OG.land.dump(), pm: Math.round(OG.playMs) })); } catch (_) {} }
   const toast = (s) => { G.toast = s; G.toastT = 2.6; };
 
   const MAXV = 62, BOOST = 1.7, BREATH_SECS = 32;
@@ -494,6 +495,7 @@
     bubble: (x, y) => addBubble(x, y, 0.5 + Math.random() * 0.8, 16 + Math.random() * 12), rumble: (a, b, ms) => OG.input.rumble(a, b, ms),
     enter: (id) => OG.rooms.enter(id, G, xapi),
     exitTo: (x) => { otter.x = x; otter.y = OG.floorY(x) - 14; otter.vx = otter.vy = 0; trail.length = 0; for (const p of G.follow) { p.x = otter.x; p.y = otter.y; } const c = camTarget(null); cam.x = c.x; cam.y = c.y; G.air = null; G.onLand = false; },
+    exitLand: (x) => { otter.x = x + 2; otter.y = SURF - 6; otter.vx = otter.vy = 0; trail.length = 0; for (const p of G.follow) { p.x = otter.x; p.y = otter.y; } const c = camTarget(null); cam.x = c.x; cam.y = c.y; G.air = null; G.onLand = true; },
     napDone: () => { G.belly = Math.min(1, G.belly + NAP.belly[G.home.bed - 1]); G.breath = 1; OG.danger.heal(xapi); OG.lodge.onNap(xapi); OG.audio.chime(); },
     takeSnack: () => { if (!G.pouch.length) return -1; const bi = lowestSnack(), ty = G.pouch.splice(bi, 1)[0]; return TYPES[ty].rank; },
     feedPup: (p) => { if (!G.pouch.length) { toast('Bring a snack to feed them!'); OG.audio.miss(); return false; } const bi = lowestSnack(), ty = G.pouch.splice(bi, 1)[0]; p.joy = Math.min(1, p.joy + 0.55 + 0.08 * TYPES[ty].rank); OG.audio.eat(); OG.audio.pup(); floater('\u2665', R_POS().x, R_POS().y - 14, '#ff8fb0', 7); return true; },
@@ -593,7 +595,7 @@
     if (!hp.length) { G.shopMsg = 'No baby otters at home yet'; G.shopMsgT = 1.8; OG.audio.miss(); return false; }
     if (!G.pouch.length) { G.shopMsg = 'Bring a snack to feed them!'; G.shopMsgT = 1.8; OG.audio.miss(); return false; }
     const bi = lowestSnack(), type = G.pouch.splice(bi, 1)[0];
-    for (const p of hp) p.joy = Math.min(1, p.joy + 0.55 + 0.08 * TYPES[type].rank);
+    for (const p of hp) p.joy = Math.min(1, p.joy + (0.55 + 0.08 * TYPES[type].rank) * OG.lodge.mossMul());
     G.shopMsg = 'Yum! The pups are happy'; G.shopMsgT = 1.8; G.shopFlash = 0.6; G.shopRow = 0;
     OG.audio.eat(); OG.audio.pup(); setTimeout(() => OG.audio.pup(), 220);
     for (const p of hp) { const q = homePos(p); if (q) floater('\u2665', q.x, q.y - 12, '#ff8fb0', 7); }
@@ -739,7 +741,7 @@
     G.inLodge = playing && !G.nearRaft && !crack.active && OG.lodge.inside(o);
     if (G.padPaused && G.state !== 'pause') G.padPaused = false;
     if (G.xnear && G.xnear.kind === 'pal' && G.xnear.ref.friend && o.y <= SURF + 4 && G.pouch.length) G.xnear = null;   // keep A for cracking shells
-    G.lnear = playing && !G.nearRaft && !crack.active && !G.nap && !chz && !G.air && !G.xnear ? (OG.lodge.nearest(o, G) || OG.struct.nearest(o) || OG.zones.nearest(o) || OG.family.nearest(o, G)) : null;
+    G.lnear = playing && !G.nearRaft && !crack.active && !G.nap && !chz && !G.air && !G.xnear ? (OG.lodge.nearest(o, G) || OG.struct.nearest(o) || OG.zones.nearest(o) || OG.land.nearest(o, G) || OG.family.nearest(o, G)) : null;
     if (G.lnear) { G.actLabel = G.lnear.what === 'build' ? 'Build' : G.lnear.what === 'chisel' ? 'Chisel' : G.lnear.what === 'lever' ? 'Pull' : G.lnear.what === 'wife' ? 'Talk' : G.lnear.what.indexOf('enter') === 0 ? 'Enter' : G.lnear.what === 'stock' ? 'Stock' : 'Take'; G.actDim = false; G.throwLabel = 'Nap'; if (inp.actionPressed) { OG.lodge.act(G.lnear, xapi, G); inp.actionPressed = false; } }
     if (G.xnear) { G.actLabel = G.xnear.kind === 'pal' ? 'Say hi' : 'Dig!'; G.actDim = false; if (inp.actionPressed) { OG.extras.act(G.xnear, xapi, G, o); inp.actionPressed = false; } }
     if (!G.nearRaft && !G.inLodge && G.nap) G.nap = null;
@@ -1089,6 +1091,7 @@
     OG.moves.drawWorld(ctx, cam, t, G);
     OG.struct.draw(ctx, cam, t, G);
     OG.zones.draw(ctx, cam, t, G);
+    OG.land.draw(ctx, cam, t, G);
     OG.family.draw(ctx, cam, t, G);
     OG.eggs.draw(ctx, cam, t, G);
     OG.danger.draw(ctx, cam, t, G);
@@ -1108,7 +1111,7 @@
     OG.struct.front(ctx, cam, t, G, otter);
     OG.weather.front(ctx, cam, t);
     }
-    if (G.state !== 'title' && !OG.zones.active(G)) { OG.hud.draw(ctx, G, t); OG.family.hud(ctx, G, t); }
+    if (G.state !== 'title' && !OG.zones.active(G) && !OG.land.active(G)) { OG.hud.draw(ctx, G, t); OG.family.hud(ctx, G, t); }
     if (G.state === 'play' && !crack.active && !G.room && !G.air) {
       if (G.nearRaft) OG.hud.prompt(ctx, pos.sx, pos.sy, G, t, 'shop');
       else if (G.xnear) OG.extras.prompt(ctx, cam, t, G, G.xnear);

@@ -259,7 +259,7 @@
     text(ctx, 'Where to find materials', VW / 2, 16, 8.4, '#fff4cf', 'center');
     const SX = 140, SW = 148, y0 = 30, rh = 16.2, COL = { wood: '#e0b070', kelp: '#5fd08a', coral: '#ff6f9a', plank: '#d9a35e', pearl: '#bfe9ff', stone: '#e6dcae', ice: '#a8e6ff', void: '#c98cff' };
     text(ctx, 'Bright dots = ready. Dim = taken. The arrow is you.', SX + SW / 2, 24, 4.2, '#a9d4f5', 'center');
-    Lg.MATS.forEach((m, i) => {
+    Lg.MATS.slice(0, 8).forEach((m, i) => {
       const y = y0 + i * rh, ns = Lg.nodes.filter((q) => q.mat === m.id), ready = ns.filter((q) => !q.taken).length, veins = ns.filter((q) => q.vein).length;
       const place = i === 7 ? 'The Abyss' : B[i].name;
       ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(14, y - 6.5, 292, rh - 1.6);
@@ -272,7 +272,7 @@
       if (o) { const px = SX + (o.x / Wd) * SW; ctx.fillStyle = '#ffe070'; ctx.beginPath(); ctx.moveTo(px, y - 3.6); ctx.lineTo(px - 1.6, y - 6.2); ctx.lineTo(px + 1.6, y - 6.2); ctx.fill(); }
       text(ctx, ready + '/' + ns.length, 304, y - 0.2, 4.6, ready ? '#dfffe0' : '#ffb0a0', 'right');
     });
-    text(ctx, 'Sonar (LT / C) shows nearby veins. Marina\'s garden grows more. Structures hide extra veins.', VW / 2, 162, 4.4, '#cfeaff', 'center');
+    text(ctx, 'Sonar (LT / C) shows veins. Islands give Timber, Amber and Moss: climb onto a shore islet and press A at the sign.', VW / 2, 162, 4.4, '#cfeaff', 'center');
     const d = G.device, gw = OG.glyphW(d, 'help', 1) || OG.glyphW(d, 'pause', 1), act = OG.glyphW(d, 'help', 1) ? 'help' : 'pause';
     if (gw) hint(ctx, G, act, 'Close', VW / 2 - (gw + 3 + tw(ctx, 'Close', 5)) / 2, 169, 5); else text(ctx, 'Tap to close', VW / 2, 169, 5, '#dff3ff', 'center');
   };

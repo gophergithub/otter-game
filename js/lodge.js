@@ -18,10 +18,11 @@
   const MATS = [
     { id: 'wood', name: 'Driftwood' }, { id: 'kelp', name: 'Kelp Rope' }, { id: 'coral', name: 'Coral' }, { id: 'plank', name: 'Ship Planks' },
     { id: 'pearl', name: 'Glow Pearl' }, { id: 'stone', name: 'Temple Stone' }, { id: 'ice', name: 'Ice Crystal' }, { id: 'void', name: 'Void Crystal' },
+    { id: 'timber', name: 'Timber' }, { id: 'amber', name: 'Amber' }, { id: 'moss', name: 'Moss' },   // land materials (v0.20)
   ];
   L.MATS = MATS;
   L.mats = {}; MATS.forEach((m) => { L.mats[m.id] = 0; });
-  L.lv = { den: 1, beds: 1, pantry: 1, table: 1, lamp: 1, shop: 1, aqua: 1, glow: 1, charm: 1, garden: 1, vanity: 1, nook: 1 };
+  L.lv = { den: 1, beds: 1, pantry: 1, table: 1, lamp: 1, shop: 1, aqua: 1, glow: 1, charm: 1, amberl: 1, mossbed: 1, garden: 1, vanity: 1, nook: 1 };
   L.salves = 0; L.salveMax = () => L.lv.shop - 1 + (OG.zones && OG.zones.perk('kelp') ? 1 : 0);
   L.pantry = [];
   L.buff = { t: 0, spd: 1, belly: 1 };
@@ -69,6 +70,15 @@
       { m: { coral: 10, stone: 8, plank: 5 }, s: 140, need: 3, d: 'Steam vents and lava hurt much less' },
       { m: { ice: 10, void: 4, stone: 10 }, s: 360, need: 4, d: 'Almost fireproof! Vents and lava barely sting' }] },
   );
+  // things made from island materials (v0.20)
+  PIECES.push(
+    { id: 'amberl', name: 'Amber Lantern', max: 3, steps: [
+      { m: { amber: 3, timber: 4, pearl: 2 }, s: 90, need: 2, d: 'Amber light: your glow reaches farther in the dark' },
+      { m: { amber: 6, timber: 6, pearl: 5 }, s: 220, need: 3, d: 'Brighter amber: a much wider glow' }] },
+    { id: 'mossbed', name: 'Mossy Bedding', max: 3, steps: [
+      { m: { moss: 5, timber: 4, kelp: 4 }, s: 70, need: 2, d: 'Soft moss beds: pups get 20% happier from snacks' },
+      { m: { moss: 9, timber: 8, coral: 5 }, s: 180, need: 3, d: 'Deep moss beds: pups get 40% happier from snacks' }] },
+  );
   // Marina's things (shown on the Family tab once you are married)
   PIECES.push(
     { id: 'garden', name: 'Kelp Garden', max: 4, steps: [
@@ -86,7 +96,8 @@
   );
   L.PIECES = PIECES;
   L.charmMul = () => [1, 0.6, 0.35][L.lv.charm - 1];
-  L.glowR = () => 38 + 22 * (L.lv.glow - 1) + 10 * (L.lv.lamp - 1) + (L.buff.t > 0 ? 24 : 0);
+  L.mossMul = () => 1 + 0.2 * (L.lv.mossbed - 1);
+  L.glowR = () => 38 + 22 * (L.lv.glow - 1) + 10 * (L.lv.lamp - 1) + 12 * (L.lv.amberl - 1) + (L.buff.t > 0 ? 24 : 0);
   const PCAP = [0, 3, 6, 9];
   L.pantryCap = () => PCAP[L.lv.pantry - 1];
   L.bedCount = () => [0, 2, 4, 6][L.lv.beds - 1];
@@ -177,7 +188,7 @@
   };
 
   // ---------- building ----------
-  const CRAFT = ['glow', 'charm'], FAM = ['garden', 'vanity', 'nook'];
+  const CRAFT = ['glow', 'charm', 'amberl', 'mossbed'], FAM = ['garden', 'vanity', 'nook'];
   L.rows = function (G, kind) {
     const grp = (id) => (CRAFT.includes(id) ? 'craft' : FAM.includes(id) ? 'fam' : 'build');
     return PIECES.filter((p) => grp(p.id) === (kind || 'build')).map((p) => {
@@ -224,6 +235,7 @@
     } else if (n.what === 'enter') api.enter('lodge');
     else if (n.what === 'enter-aqua') api.enter('aqua');
     else if (n.what === 'enter-zone') api.enter('z:' + n.zone);
+    else if (n.what === 'enter-land') api.enter('l:' + n.bi);
     else if (n.what === 'chisel') L.startChisel(n.node, api, G);
     else if (n.what === 'lever') OG.struct.act(n, api, G);
     else if (n.what === 'wife') OG.family.act(n, api, G);
@@ -293,6 +305,15 @@
     } else if (id === 'stone') {
       ctx.fillStyle = '#c9c1a8'; ctx.strokeStyle = '#6f684f'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.roundRect(-4.6, -3.2, 9.2, 6.4, 1); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(-4.6, 0); ctx.lineTo(4.6, 0); ctx.moveTo(-1, -3.2); ctx.lineTo(-1, 0); ctx.moveTo(1.6, 0); ctx.lineTo(1.6, 3.2); ctx.stroke();
+    } else if (id === 'timber') {
+      ctx.fillStyle = '#a0703a'; ctx.strokeStyle = '#4a2c12'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.roundRect(-5, -2.6, 10, 5.2, 1.4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e0b87a'; ctx.beginPath(); ctx.ellipse(-4.6, 0, 1.6, 2.6, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#8a5a2a'; ctx.beginPath(); ctx.ellipse(-4.6, 0, 0.7, 1.3, 0, 0, TAU); ctx.stroke();
+    } else if (id === 'amber') {
+      ctx.fillStyle = '#ffb02a'; ctx.strokeStyle = '#a05a08'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(0, -4.6); ctx.quadraticCurveTo(4.6, 0, 2.6, 3.6); ctx.quadraticCurveTo(0, 5, -2.6, 3.6); ctx.quadraticCurveTo(-4.6, 0, 0, -4.6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.ellipse(-1.2, -1, 0.9, 1.8, 0.3, 0, TAU); ctx.fill();
+    } else if (id === 'moss') {
+      ctx.fillStyle = '#5fb04a'; ctx.strokeStyle = '#2f6a26'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.ellipse(0, 1, 5, 3.4, 0, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#8ad66a'; for (const d of [[-2.6, -1.6], [0.4, -2.6], [3, -1.2]]) { ctx.beginPath(); ctx.arc(d[0], d[1], 1.7, 0, TAU); ctx.fill(); }
     } else if (id === 'void') {
       const g = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 6); g.addColorStop(0, 'rgba(230,190,255,0.8)'); g.addColorStop(1, 'rgba(150,60,230,0)'); ctx.fillStyle = g; ctx.fillRect(-6, -6, 12, 12);
       ctx.fillStyle = '#7a3cc4'; ctx.strokeStyle = '#e6c8ff'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(3.4, -0.6); ctx.lineTo(1.8, 4.4); ctx.lineTo(-1.8, 4.4); ctx.lineTo(-3.4, -0.6); ctx.closePath(); ctx.fill(); ctx.stroke();
