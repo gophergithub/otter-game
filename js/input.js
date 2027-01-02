@@ -127,7 +127,7 @@
     // and merge them, so a controller that drops out and comes back is picked up again.
     const list = navigator.getGamepads ? Array.from(navigator.getGamepads()) : [];
     const pads = list.filter((g) => g && g.connected);
-    if (!pads.length) { if (inp.padConnected) { inp.padConnected = false; prev.length = 0; } return null; }
+    if (!pads.length) { if (inp.padConnected) { inp.padConnected = false; inp.padEvent = 'disconnected'; prev.length = 0; } return null; }
     if (!inp.padConnected) { inp.padConnected = true; inp.padEvent = 'connected'; prev.length = 0; }
     const n = Math.max(...pads.map((g) => g.buttons.length));
     const now = [];

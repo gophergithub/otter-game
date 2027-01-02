@@ -77,6 +77,7 @@
       if (st) { ctx.fillStyle = '#5a3620'; ctx.beginPath(); ctx.arc(px - 0.9, py - 0.3, 0.4, 0, TAU); ctx.arc(px + 0.9, py - 0.3, 0.4, 0, TAU); ctx.fill(); }
     }
     if (OG.extras && G.state !== 'title') OG.extras.hud(ctx, G, t);
+    if (OG.lodge && G.state === 'play') OG.lodge.hud(ctx, G, t);
     if (G.state === 'play') hud.nose(ctx, G, t);
     if (G.state === 'play') hud.strip(ctx, G, t);
     if (G.state === 'play') hud.minimap(ctx, G, t);
@@ -110,6 +111,7 @@
     const px = X(G.ox || 0);
     ctx.fillStyle = '#ffb347'; ctx.strokeStyle = '#3a2114'; ctx.lineWidth = 0.5;
     ctx.beginPath(); ctx.arc(px, y0 + h / 2, 2.3, 0, TAU); ctx.fill(); ctx.stroke();
+    if (OG.lodge) OG.lodge.map(ctx, X, y0, h, G);
     ctx.globalAlpha = 1;
   };
 
@@ -299,10 +301,10 @@
     ctx.fillStyle = 'rgba(3,18,40,0.5)'; ctx.fillRect(0, 0, VW, VH);
     panel(ctx, 50, 10, 220, 150);
     const home = G.raftIdx === 0;
-    text(ctx, home ? 'Home Raft' : 'Otter Raft Shop', VW / 2, 22, 9, '#fff4cf', 'center');
+    text(ctx, G.lodgeMenu ? 'Otter Lodge' : home ? 'Home Raft' : 'Otter Raft Shop', VW / 2, 22, 9, '#fff4cf', 'center');
     OG.drawClam(ctx, 236, 23, 0.85, undefined, true);
     text(ctx, String(G.shells), 262, 22.4, 8.5, '#ffe28a', 'right');
-    G.pages.forEach((pg, i) => {   // page tabs: switch with left / right (or click)
+    if (G.pages.length > 1) G.pages.forEach((pg, i) => {   // page tabs: switch with left / right (or click)
       const q = hud.tabRect(G, i), on = G.page === i;
       rr(ctx, q.x, q.y, q.w, q.h, q.h / 2); ctx.fillStyle = on ? 'rgba(255,240,170,0.3)' : 'rgba(255,255,255,0.07)'; ctx.fill();
       if (on) { ctx.strokeStyle = 'rgba(255,240,170,0.85)'; ctx.lineWidth = 0.7; ctx.stroke(); }
@@ -316,7 +318,7 @@
       rr(ctx, r.x, r.y, r.w, r.h, 3.2);
       ctx.fillStyle = sel ? 'rgba(255,240,170,' + (0.2 + flash * 0.4) + ')' : 'rgba(255,255,255,0.06)'; ctx.fill();
       if (sel) { ctx.strokeStyle = 'rgba(255,240,170,0.85)'; ctx.lineWidth = 0.8; ctx.stroke(); }
-      upIcon(ctx, u.id, r.x + 10, cy);
+      if (u.build) { ctx.save(); ctx.translate(r.x + 10, cy); OG.lodge.buildIcon(ctx, u.id); ctx.restore(); } else upIcon(ctx, u.id, r.x + 10, cy);
       if (u.id === 'go') {
         ctx.beginPath(); ctx.arc(r.x + 10, cy, 4.6, 0, TAU); ctx.fillStyle = u.known ? BCOL[u.biome] : 'rgba(255,255,255,0.14)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 0.5; ctx.stroke();
         if (u.known) { ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.moveTo(r.x + 8.4, cy - 2.4); ctx.lineTo(r.x + 12.4, cy); ctx.lineTo(r.x + 8.4, cy + 2.4); ctx.closePath(); ctx.fill(); }
@@ -327,7 +329,7 @@
       }
       text(ctx, u.name, r.x + 21, cy + 0.3, 5.9, u.locked ? '#9fb7cc' : '#fff', 'left');
       if (has) for (let k = 0; k < u.max; k++) {
-        const px = r.x + 90 + k * 6.2;
+        const px = r.x + (u.build ? 71 : 90) + k * 6.2;
         ctx.beginPath(); ctx.arc(px, cy, 2.1, 0, TAU);
         ctx.fillStyle = k < u.lvl ? '#ffd84a' : 'rgba(255,255,255,0.15)'; ctx.fill();
         ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 0.4; ctx.stroke();
@@ -337,6 +339,7 @@
       else if (max) text(ctx, 'MAX', r.x + r.w - 8, cy + 0.3, 5.8, '#9fe8a0', 'right');
       else if (u.locked) text(ctx, 'locked', r.x + r.w - 8, cy + 0.3, 5, '#ffcf8a', 'right');
       else {
+        if (u.build) OG.lodge.drawReq(ctx, u, r.x + 96, cy, hud._h);
         text(ctx, String(u.cost), r.x + r.w - 8, cy + 0.3, 6.4, can ? '#ffe28a' : '#ff9d8a', 'right');
         OG.drawClam(ctx, r.x + r.w - 14 - tw(ctx, String(u.cost), 6.4), cy + 2.4, 0.66, undefined, true);
       }
@@ -347,7 +350,7 @@
     let total = -6; items.forEach((it) => { total += OG.glyphW(G.device, it[0], 1) + 3 + tw(ctx, it[1], 5) + 6; });
     let x = VW / 2 - total / 2;
     items.forEach((it) => { x += hint(ctx, G, it[0], it[1], x, 141, 5) + 6; });
-    text(ctx, 'Left / right: switch pages', VW / 2, 151, 4.6, '#9fc3e3', 'center');
+    if (G.pages.length > 1) text(ctx, 'Left / right: switch pages', VW / 2, 151, 4.6, '#9fc3e3', 'center');
   };
   const BCOL = ['#8fdcf0', '#2f9a62', '#e0708f', '#8a7a4a', '#2a3a8a', '#c9a64a', '#cfe8f6'];
   hud.tabRect = (G, i) => { const n = G.pages.length, w = 38, gap = 3, tot = n * w + (n - 1) * gap, x0 = VW / 2 - tot / 2; return { x: x0 + i * (w + gap), y: 29.5, w, h: 9.4 }; };

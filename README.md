@@ -36,7 +36,7 @@ shrinking ring meets the target ring. A full belly makes you faster and sparkly,
 Your breath bubbles run down while underwater. Run out and you float back up, no harm done.
 
 ## Biomes and upgrades
-The sea is five zones going right, each deeper than the last: Sunny Shallows, Kelp Forest, Coral Reef, Shipwreck Bay and Deep Blue. Each one also has a **trench** that plunges far below its seabed, with treasure at the bottom. How deep you can dive depends on your **Deep Breath** level (1 to 5), so new places open as you upgrade.
+The sea is seven zones going right, each deeper than the last: Sunny Shallows, Kelp Forest, Coral Reef, Shipwreck Bay, Deep Blue, Sunken Ruins and Frosty Bay. Each one also has a **trench** that plunges far below its seabed, with treasure at the bottom. How deep you can dive depends on your **Deep Breath** level (1 to 5), so new places open as you upgrade.
 
 Swim to any raft and press the action button to spend shells on Deep Breath, Fast Paws, Big Pouch, Lucky Paws (easier shell cracking) and **Crab Net** (easier to catch shy crabs and lobsters). Upgrades save on the device.
 
@@ -68,6 +68,14 @@ The raft on the far left is home. Baby otters only move in there (+5 shells each
 - **Ring rally:** glowing rings hang in the water in some spots. Swim through the first one, then the rest in order before the timer runs out for a shell prize.
 - **Sparkle sand:** sandy patches that twinkle. Press the action button on one to dig for shells (sometimes a big pearl).
 - **Two new places:** **Sunken Ruins** (columns, arches, otter statues with treasure, octopuses) and **Frosty Bay** (icebergs, seals, penguins, narwhals, ice grotto). Dolphins leap at the surface all along the coast.
+
+## The Otter Lodge (v0.10)
+A home on the seabed just right of the Home Raft (inside an air bubble, so your breath refills). It starts as a **pocket of kelp** and grows as you bring back **building materials**, one kind per zone: driftwood, kelp rope, coral, ship planks, glow pearls, temple stone and ice crystals. Glowing pickups sit on the seabed (and in caves and trench bottoms, which give more). They come back after about 20 minutes. Press A at the lodge (or open the **Lodge** tab at the Home Raft) to build:
+- **Home Den** 1 to 4: kelp pocket, wooden walls, roof, Grand Lodge.
+- **Pup Beds**: the pups sleep there, and the pups dig up shells faster.
+- **Pantry**: store snacks (3 / 6 / 9). A stocks or takes them.
+- **Map Table**: shows treasure and lost pups on the minimap, later pals and ring rallies.
+- **Warm Lantern**: a nap in the lodge (X) makes you faster and less hungry for 4 minutes.
 
 ## Sound and music
 Each biome has its own soft, happy tune (different key, speed and instrument) and they crossfade as you swim. The music gets more muffled the deeper you dive. There are faint swimming sounds, baby otter squeaks, and whale song far away in the deep. Press M to turn the music off.

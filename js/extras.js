@@ -172,13 +172,13 @@
           const x0 = lo + rc() * (hi - lo - len);
           if (!clear(x0, x0 + len) || currents.some((c) => c.kind === 'stream' && Math.abs(c.x0 - x0) < 500)) continue;
           const ym = clamp(bm.floor - 70 - k * 30, SURF + 60, 640);
-          currents.push({ x0, x1: x0 + len, y0: ym - 22, y1: ym + 22, fx: dir * (k ? -1 : 1) * 46, fy: 0, kind: 'stream', ph: k * 1.7 + i });
+          currents.push({ x0, x1: x0 + len, y0: ym - 22, y1: ym + 22, fx: dir * (k ? -1 : 1) * 36, fy: 0, kind: 'stream', ph: k * 1.7 + i });
           break;
         }
       }
     });
     OG.TRENCHES.forEach((tr, i) => {
-      const x = tr.c + (i % 2 ? 1 : -1) * tr.wb * 0.62, bot = fy(x);
+      const x = tr.c + (i % 2 ? -1 : 1) * tr.wb * 0.62, bot = fy(x);
       currents.push({ x0: x - 11, x1: x + 11, y0: SURF + 55, y1: bot - 2, fx: 0, fy: -62, kind: 'geyser', ph: i });
     });
   }
