@@ -97,7 +97,7 @@
   L.PIECES = PIECES;
   L.charmMul = () => [1, 0.6, 0.35][L.lv.charm - 1];
   L.mossMul = () => 1 + 0.2 * (L.lv.mossbed - 1);
-  L.glowR = () => 38 + 22 * (L.lv.glow - 1) + 10 * (L.lv.lamp - 1) + 12 * (L.lv.amberl - 1) + (L.buff.t > 0 ? 24 : 0);
+  L.glowR = () => 38 + 22 * (L.lv.glow - 1) + 10 * (L.lv.lamp - 1) + 12 * (L.lv.amberl - 1) + (OG.zones.tool('runelamp') ? 16 : 0) + (L.buff.t > 0 ? 24 : 0);
   const PCAP = [0, 3, 6, 9];
   L.pantryCap = () => PCAP[L.lv.pantry - 1];
   L.bedCount = () => [0, 2, 4, 6][L.lv.beds - 1];
@@ -165,7 +165,7 @@
         c.hits++; c.n.crack = c.hits / c.need; c.spd += 0.09; c.zone = 0.05 + Math.random() * (0.9 - c.zw);
         api.sfx('clink'); api.spark(c.n.x, c.n.y - 4, 8, VCOL[c.n.mat] || '#fff', 34); api.floater(c.hits + '/' + c.need, c.n.x, c.n.y - 22, '#fff4c0', 6);
         if (c.hits >= c.need) {
-          const add = Math.min(c.n.n + (c.miss === 0 ? 1 : 0) + (L.lv.shop >= 4 ? 1 : 0), CAP - L.mats[c.n.mat]);
+          const add = Math.min(c.n.n + (c.miss === 0 ? 1 : 0) + (L.lv.shop >= 4 ? 1 : 0) + (OG.zones.tool('icepick') ? 1 : 0), CAP - L.mats[c.n.mat]);
           if (add > 0) { L.mats[c.n.mat] += add; api.floater('+' + add + ' ' + MATS.find((m) => m.id === c.n.mat).name, c.n.x, c.n.y - 16, '#fff4c0', 6.4); }
           else api.toast('That bag is full!');
           c.n.taken = true; c.n.at = OG.playMs || 1; c.n.crack = 0; api.sfx('perfect'); api.spark(c.n.x, c.n.y - 6, 26, '#ffffff', 50);
@@ -275,7 +275,7 @@
       if (!playing || q.vein) continue;
       if (Math.abs(o.x - q.x) < 10 && Math.abs(o.y - q.y) < 13) {
         if (L.mats[q.mat] >= CAP) { if (G.t - (L.fullT || -9) > 2.5) { L.fullT = G.t; api.toast('Your ' + MATS.find((m) => m.id === q.mat).name + ' bag is full!'); } continue; }
-        const add = Math.min(q.n, CAP - L.mats[q.mat]); L.mats[q.mat] += add; q.taken = true; q.at = now;
+        const add = Math.min(q.n + (OG.zones.tool('shears') ? 1 : 0), CAP - L.mats[q.mat]); L.mats[q.mat] += add; q.taken = true; q.at = now;
         api.sfx('collect'); api.spark(q.x, q.y, 10, '#ffffff', 22);
         api.floater('+' + add + ' ' + MATS.find((m) => m.id === q.mat).name, q.x, q.y - 12, '#fff4c0', 5.6); api.save();
         if (!L.hinted) { L.hinted = true; api.toast('Building materials! Take them to your Lodge'); }

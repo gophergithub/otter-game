@@ -46,7 +46,7 @@
   const megaCD = () => 300000 * (1 - 0.12 * lv('reso')), megaR = () => 850 + 120 * lv('reso');
   M.megaReady = () => (OG.playMs || 0) - M.megaAt >= megaCD();
   M.megaFrac = () => clamp(((OG.playMs || 0) - M.megaAt) / megaCD(), 0, 1);
-  const dashCD = () => (M.has('streamers') ? 1.3 : 2.4) * (1 - 0.13 * lv('sprint')), sonarCD = () => (M.has('chandelier') ? 2.6 : 5) * (1 - 0.1 * lv('echo')), markT = () => (M.has('chandelier') ? 10 : 6) + 1.5 * lv('echo');
+  const dashCD = () => (M.has('streamers') ? 1.3 : 2.4) * (1 - 0.13 * lv('sprint')) * (OG.zones && OG.zones.tool('fins') ? 0.75 : 1), sonarCD = () => (M.has('chandelier') ? 2.6 : 5) * (1 - 0.1 * lv('echo')), markT = () => (M.has('chandelier') ? 10 : 6) + 1.5 * lv('echo');
   const sonarR = () => 190 + 35 * lv('echo') + (OG.zones && OG.zones.perk('ruins') ? 45 : 0);
 
   // ---------- air tricks ----------
@@ -208,7 +208,7 @@
     M.cd.sonar = sonarCD() + f * 3; M.son = { x: o.x, y: o.y, t: 0, R, dur: big ? 1.8 : 0.9 + 0.5 * f, mega: !!big };
     const out = [], add = (x, y, c, big) => { const d = Math.hypot(x - o.x, y - o.y); if (d < R) out.push({ x, y, c, big, d }); };
     for (const it of OG.items || []) if (it.alive) add(it.x, it.y, '#fff1a0');
-    for (const c of OG.chests) if (!c.open) add(c.x, c.y - 4, '#ffe070', true);
+    for (const c of OG.chests) if (!c.open) { const dd = Math.hypot(c.x - o.x, c.y - o.y); if (dd < R) add(c.x, c.y - 4, '#ffe070', true); else if (OG.zones && OG.zones.tool('spyglass') && dd < R * 2.2) out.push({ x: c.x, y: c.y - 4, c: '#ffe070', big: true, d: dd }); }
     for (const n of OG.lodge.nodes) if (!n.taken) add(n.x, n.y, n.vein ? '#ff9ad0' : '#a0ffd0', !!n.vein);
     for (const d of OG.extras.digs) if (!d.done) add(d.x, OG.floorY(d.x) - 6, '#ffc890', true);
     if (OG.eggs) for (const n of OG.eggs.nests) if (OG.eggs.present(n)) { const d = Math.hypot(n.x - o.x, n.y - o.y); if (d < 130) out.push({ x: n.x, y: n.y, c: '#ffb0f0', big: true, egg: true, d }); }

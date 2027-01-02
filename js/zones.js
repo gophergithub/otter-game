@@ -21,16 +21,41 @@
     { id: 'glacier', name: 'Ice Hut', bi: 6, x: 14000, game: 'Snowball Gallery', ranks: [10, 18, 26], perk: 'Frost Coat: belly drains 12% slower', how: 'Aim with the stick and throw at the penguins. Golden ones are worth 3! Do not hit the pup.',
       rew: [null, { m: { ice: 2 }, s: 5, st: 10 }, { m: { ice: 3, pearl: 1 }, s: 10, st: 24 }, { m: { ice: 4, pearl: 2 }, s: 20, st: 50 }], a: 'Throw', pal: ['#3a7aa6', '#143a5a'] },
   ];
+  // v0.22: each zone has a keeper with three quests; the last one hands you a tool that changes how the game plays
+  const QUESTS = {
+    kelp: { keeper: 'Old Weaver', tool: { id: 'shears', name: 'Kelp Shears', d: 'Plain materials give +1 each' }, q: [
+      { t: 'Win any medal at Kelp Harvest', k: 'medal', n: 1, rew: { m: { kelp: 4 }, s: 10 } },
+      { t: 'Bring 5 Driftwood and 4 Kelp Rope to rebuild the wheel', k: 'deliver', m: { wood: 5, kelp: 4 }, rew: { s: 25, st: 20 } },
+      { t: 'Win a Gold medal at Kelp Harvest', k: 'medal', n: 3, rew: { tool: 'shears', s: 30 } }] },
+    reef: { keeper: 'Captain Clam', tool: { id: 'fins', name: 'Rhythm Fins', d: 'Dash recharges 25% faster' }, q: [
+      { t: 'Win a Silver medal at Reef Rhythm', k: 'medal', n: 2, rew: { m: { coral: 3 }, s: 15 } },
+      { t: 'Bring 4 Coral and 2 Glow Pearl for the stage lights', k: 'deliver', m: { coral: 4, pearl: 2 }, rew: { s: 35, st: 30 } },
+      { t: 'Win a Gold medal at Reef Rhythm', k: 'medal', n: 3, rew: { tool: 'fins', s: 40 } }] },
+    wreck: { keeper: 'Salty Sam', tool: { id: 'spyglass', name: 'Captain\u2019s Spyglass', d: 'Sonar finds treasure chests twice as far' }, q: [
+      { t: 'Win a Bronze medal at Safecracker', k: 'medal', n: 1, rew: { m: { plank: 3 }, s: 15 } },
+      { t: 'Bring 5 Ship Planks and 2 Temple Stone to fix the door', k: 'deliver', m: { plank: 5, stone: 2 }, rew: { s: 40, st: 30 } },
+      { t: 'Win a Gold medal at Safecracker', k: 'medal', n: 3, rew: { tool: 'spyglass', s: 50 } }] },
+    ruins: { keeper: 'Stone Sage', tool: { id: 'runelamp', name: 'Rune Lantern', d: 'Your glow reaches much farther' }, q: [
+      { t: 'Win a Silver medal at Glyph Echo', k: 'medal', n: 2, rew: { m: { stone: 3 }, s: 20 } },
+      { t: 'Bring 4 Temple Stone and 2 Glow Pearl to relight the runes', k: 'deliver', m: { stone: 4, pearl: 2 }, rew: { s: 45, st: 40 } },
+      { t: 'Win a Gold medal at Glyph Echo', k: 'medal', n: 3, rew: { tool: 'runelamp', s: 60 } }] },
+    glacier: { keeper: 'Frosty Fin', tool: { id: 'icepick', name: 'Ice Pick', d: 'Chiselled veins give +1 material' }, q: [
+      { t: 'Win a Silver medal at Snowball Gallery', k: 'medal', n: 2, rew: { m: { ice: 3 }, s: 20 } },
+      { t: 'Bring 5 Ice Crystal to mend the hut', k: 'deliver', m: { ice: 5 }, rew: { s: 50, st: 40 } },
+      { t: 'Win a Gold medal at Snowball Gallery', k: 'medal', n: 3, rew: { tool: 'icepick', s: 70 } }] },
+  };
+  Z.QUESTS = QUESTS; Z.tools = {};
+  Z.tool = (id) => !!Z.tools[id];
   const byId = {}; DEFS.forEach((d) => { byId[d.id] = d; });
   Z.DEFS = DEFS;
   Z.st = {};   // id -> { b: best score, r: best rank, l: playMs of last prize, n: plays, g: gold earned }
   Z.S = null;
-  const st = (id) => Z.st[id] || (Z.st[id] = { b: 0, r: 0, l: -1e12, n: 0, g: 0 });
+  const st = (id) => Z.st[id] || (Z.st[id] = { b: 0, r: 0, l: -1e12, n: 0, g: 0, q: 0 });
   Z.perk = (id) => !!(Z.st[id] && Z.st[id].g);
   Z.bellyMul = () => (Z.perk('glacier') ? 1 / 0.88 : 1);   // main divides the drain time by this
   const ready = (id) => OG.playMs - st(id).l >= CD;
-  Z.dump = () => ({ z: Z.st });
-  Z.load = (d) => { if (!d || !d.z) return; for (const k in d.z) if (byId[k]) { const s = d.z[k]; Z.st[k] = { b: +s.b || 0, r: clamp(+s.r || 0, 0, 3), l: +s.l || -1e12, n: +s.n || 0, g: s.g ? 1 : 0 }; } };
+  Z.dump = () => ({ z: Z.st, tl: Object.keys(Z.tools) });
+  Z.load = (d) => { if (d && Array.isArray(d.tl)) d.tl.forEach((k) => { Z.tools[k] = 1; }); if (!d || !d.z) return; for (const k in d.z) if (byId[k]) { const s = d.z[k]; Z.st[k] = { b: +s.b || 0, r: clamp(+s.r || 0, 0, 3), l: +s.l || -1e12, n: +s.n || 0, g: s.g ? 1 : 0, q: clamp(Math.round(+s.q || 0), 0, 3) }; } };
   Z.active = (G) => !!(G.room && G.room.indexOf('z:') === 0);
   Z.exitX = (id) => byId[id.slice(2)].x;
   Z.placeOK = () => DEFS.map((d) => ({ id: d.id, ok: !OG.nearCave(d.x) && !OG.nearTrench(d.x, 30) }));
@@ -120,15 +145,34 @@
         if (rank === 3 && !z.g) { z.g = 1; res.perk = true; }
       }
     }
+    res.quest = questCheck(d, z, rank, G, api);
     S.res = res; S.mode = 'result'; S.mt = 0;
     api.sfx(rank >= 3 ? 'perfect' : rank > 0 ? 'chest' : 'ui'); api.save();
   }
+  function giveQuest(d, z, Q, G, api) {
+    const rw = Q.q[z.q].rew, parts = [];
+    if (rw.s) { G.shells += rw.s; parts.push(rw.s + ' shells'); }
+    if (rw.st) { OG.moves.style = Math.min(99999, OG.moves.style + rw.st); parts.push(rw.st + ' Style'); }
+    for (const k in (rw.m || {})) { const a = Math.min(rw.m[k], 24 - OG.lodge.mats[k]); if (a > 0) OG.lodge.mats[k] += a; parts.push(rw.m[k] + ' ' + nameOfMat(k)); }
+    if (rw.tool) { Z.tools[rw.tool] = 1; parts.push('the ' + Q.tool.name + '!'); }
+    z.q++; api.sfx('perfect'); api.save();
+    return 'Quest done! ' + parts.join(', ');
+  }
+  const nameOfMat = (k) => OG.lodge.MATS.find((m) => m.id === k).name;
+  function questCheck(d, z, rank, G, api) {
+    const Q = QUESTS[d.id]; if (z.q >= Q.q.length) return null; const q = Q.q[z.q];
+    if (q.k === 'medal' && rank >= q.n) return giveQuest(d, z, Q, G, api);
+    return null;
+  }
+  const canHand = (d) => { const z = st(d.id), Q = QUESTS[d.id]; if (z.q >= Q.q.length) return false; const q = Q.q[z.q]; return q.k === 'deliver' && Object.keys(q.m).every((k) => OG.lodge.mats[k] >= q.m[k]); };
   Z.update = function (dt, inp, G, api) {
     const S = Z.S; if (!S) return;
     S.t += dt; S.mt += dt; const de = dirEdges(inp);
     G.rnear = null; G.actDim = false; G.throwLabel = 'Leave';
     if (S.mode === 'lobby') {
-      G.actLabel = 'Play';
+      G.actLabel = 'Play'; S.hand = canHand(S.def);
+      if (de.indexOf('R') >= 0 || de.indexOf('L') >= 0) { S.page = S.page ? 0 : 1; api.sfx('ui'); }
+      if (inp.boostPressed && S.hand) { const d = S.def, z = st(d.id), Q = QUESTS[d.id], q = Q.q[z.q]; for (const k in q.m) OG.lodge.mats[k] -= q.m[k]; api.toast(giveQuest(d, z, Q, G, api)); inp.boostPressed = false; S.page = 1; }
       if (inp.actionPressed) { inp.actionPressed = false; start(S); api.sfx('ui'); }
       else if (inp.throwPressed) { OG.rooms.leave(); }
     } else if (S.mode === 'intro') {
@@ -164,6 +208,7 @@
     if (G.actLabel) { const a = glyph(ctx, G, 'action', x, 170, 0.9); x += a + 2; h.text(ctx, G.actLabel, x, 170.4, 4.8, '#fff', 'left'); x += 40; }
     else { h.text(ctx, 'Swim with the stick or arrow keys', x, 170.4, 4.8, '#bfe8ff', 'left'); x += 128; }
     const b = glyph(ctx, G, 'throw', x, 170, 0.9); x += b + 2; h.text(ctx, G.throwLabel || '', x, 170.4, 4.8, '#fff', 'left');
+    if (S.mode === 'lobby') { x += 46; h.text(ctx, '< > ' + (S.page ? 'Play' : 'Quests'), x, 170.4, 4.6, '#bfe8ff', 'left'); if (S.hand) { x += 50; const c = glyph(ctx, G, 'boost', x, 170, 0.9); h.text(ctx, 'Hand in', x + c + 2, 170.4, 4.6, '#8dff8a', 'left'); } }
     h.text(ctx, 'Shells ' + G.shells, VW - 14, 170.4, 4.8, '#ffe9a0', 'right');
   };
   const MED = ['', '#c98a4a', '#cfd6de', '#ffd24a'], MEDN = ['No medal', 'Bronze', 'Silver', 'Gold'];
@@ -175,6 +220,7 @@
   };
   const drawLobby = (ctx, G, S, t) => {
     const h = H(), d = S.def, z = st(d.id);
+    if (S.page) return drawQuest(ctx, G, S, t);
     h.panel(ctx, 40, 20, 240, 134); h.text(ctx, d.name, VW / 2, 33, 10, '#fff4cf', 'center'); h.text(ctx, d.game, VW / 2, 45, 6.4, '#bfe8ff', 'center');
     wrap(ctx, d.how, VW / 2, 60, 214, 5.6, '#fff', 3);
     medal(ctx, 66, 92, 10, z.r, t); h.text(ctx, MEDN[z.r] + (z.n ? '  -  best ' + GAMES[d.id].best(z.b) : ''), 82, 92.4, 5.6, '#fff', 'left');
@@ -183,6 +229,28 @@
     h.text(ctx, 'Perk: ' + d.perk, 58, 123, 4.8, z.g ? '#8dff8a' : '#9ac0d8', 'left'); h.text(ctx, z.g ? 'Active!' : 'Win Gold to unlock', 58, 132, 4.4, z.g ? '#8dff8a' : 'rgba(255,255,255,0.6)', 'left');
     h.text(ctx, 'Gold prize: ' + prizeText(d.rew[3]), 58, 143, 4.4, 'rgba(255,255,255,0.75)', 'left');
   };
+  Z.toolIcon = (ctx, id, x, y, sc) => {
+    ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 1.4;
+    if (id === 'shears') { ctx.strokeStyle = '#c0c8d0'; ctx.beginPath(); ctx.moveTo(-5, -5); ctx.lineTo(4, 4); ctx.moveTo(5, -5); ctx.lineTo(-4, 4); ctx.stroke(); ctx.strokeStyle = '#4fa86a'; ctx.beginPath(); ctx.arc(-5, 5, 2, 0, TAU); ctx.arc(5, 5, 2, 0, TAU); ctx.stroke(); }
+    else if (id === 'fins') { ctx.fillStyle = '#ff8fb0'; ctx.strokeStyle = '#a03a60'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-5, 4); ctx.quadraticCurveTo(-6, -5, 1, -6); ctx.quadraticCurveTo(7, -4, 6, 5); ctx.quadraticCurveTo(0, 2, -5, 4); ctx.fill(); ctx.stroke(); }
+    else if (id === 'spyglass') { ctx.strokeStyle = '#8a6a2a'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(-5, 4); ctx.lineTo(5, -4); ctx.stroke(); ctx.strokeStyle = '#d4b24a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(1, 1); ctx.lineTo(5.6, -3.4); ctx.stroke(); ctx.fillStyle = '#9ae0ff'; ctx.beginPath(); ctx.arc(6, -4, 1.6, 0, TAU); ctx.fill(); }
+    else if (id === 'runelamp') { ctx.fillStyle = '#ffe070'; ctx.strokeStyle = '#8a6a1a'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.roundRect(-3.6, -3, 7.2, 8, 2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -3, 2.4, Math.PI, 0); ctx.stroke(); ctx.fillStyle = 'rgba(255,240,160,0.4)'; ctx.beginPath(); ctx.arc(0, 1, 8, 0, TAU); ctx.fill(); }
+    else { ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-4, 5); ctx.lineTo(3, -3); ctx.stroke(); ctx.strokeStyle = '#bfe8ff'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(6, -1); ctx.stroke(); }
+    ctx.restore();
+  };
+  const drawQuest = (ctx, G, S, t) => {
+    const h = H(), d = S.def, z = st(d.id), Q = QUESTS[d.id], T = Q.tool, own = Z.tool(T.id);
+    h.panel(ctx, 40, 20, 240, 134); h.text(ctx, Q.keeper + '\u2019s quests', VW / 2, 32, 8.4, '#fff4cf', 'center');
+    for (let i = 0; i < Q.q.length; i++) { ctx.fillStyle = i < z.q ? '#7fe0a0' : i === z.q ? '#ffe070' : 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.arc(VW / 2 - 12 + i * 12, 42, 3, 0, TAU); ctx.fill(); }
+    if (z.q < Q.q.length) {
+      const q = Q.q[z.q]; h.text(ctx, 'Quest ' + (z.q + 1) + ' of ' + Q.q.length, VW / 2, 52, 5, '#bfe8ff', 'center'); wrap(ctx, q.t, VW / 2, 63, 210, 5.8, '#fff', 3);
+      if (q.k === 'deliver') { const ks = Object.keys(q.m); ks.forEach((k, i) => { const cx = VW / 2 - (ks.length - 1) * 22 + i * 44, ok = OG.lodge.mats[k] >= q.m[k]; OG.lodge.icon(ctx, k, cx - 9, 94, 1.2); h.text(ctx, OG.lodge.mats[k] + '/' + q.m[k], cx + 4, 94.4, 5.4, ok ? '#8dff8a' : '#ff9a8a', 'left'); }); h.text(ctx, S.hand ? 'Ready! Hand it in' : 'Gather these and come back', VW / 2, 106, 5, S.hand ? '#8dff8a' : '#9ac0d8', 'center'); }
+      else h.text(ctx, 'Finish a run to complete it', VW / 2, 100, 5, '#9ac0d8', 'center');
+      const rw = q.rew, rp = []; if (rw.tool) rp.push('the ' + T.name); if (rw.s) rp.push(rw.s + ' shells'); if (rw.st) rp.push(rw.st + ' Style'); for (const k in (rw.m || {})) rp.push(rw.m[k] + ' ' + nameOfMat(k));
+      h.text(ctx, 'Reward: ' + rp.join(', '), VW / 2, 118, 4.6, '#ffe9a0', 'center');
+    } else h.text(ctx, 'All quests done. Thank you!', VW / 2, 76, 6.4, '#8dff8a', 'center');
+    Z.toolIcon(ctx, T.id, 62, 140, 1.5); h.text(ctx, T.name + (own ? ' (yours!)' : ''), 76, 137.4, 5.2, own ? '#8dff8a' : '#fff', 'left'); h.text(ctx, T.d, 76, 146, 4.4, 'rgba(255,255,255,0.8)', 'left');
+  };
   const prizeText = (r) => Object.keys(r.m).map((k) => r.m[k] + ' ' + OG.lodge.MATS.find((m) => m.id === k).name).join(', ') + ', ' + r.s + ' shells';
   function wrap(ctx, str, x, y, w, size, col, maxL) {
     const words = str.split(' '), lines = []; let cur = '';
@@ -190,7 +258,7 @@
     lines.push(cur); lines.slice(0, maxL || 4).forEach((l, i) => H().text(ctx, l, x, y + i * (size + 3.4), size, col, 'center'));
   }
   const drawResult = (ctx, G, S, t) => {
-    const h = H(), r = S.res, d = S.def; h.panel(ctx, 50, 26, 220, 124);
+    const h = H(), r = S.res, d = S.def; h.panel(ctx, 50, 26, 220, 134);
     h.text(ctx, r.rank ? (r.rank === 3 ? 'GOLD!' : r.rank === 2 ? 'Silver!' : 'Bronze!') : 'Nice try!', VW / 2, 42, 12, r.rank ? MED[r.rank] : '#fff4cf', 'center');
     medal(ctx, VW / 2, 68, 12, r.rank, t); h.text(ctx, r.shown, VW / 2, 90, 6.4, '#fff', 'center');
     if (r.newBest) h.text(ctx, 'New best!', VW / 2, 99, 5, '#8dff8a', 'center');
@@ -205,11 +273,12 @@
       });
       if (r.perk) h.text(ctx, 'PERK UNLOCKED: ' + d.perk, VW / 2, 144, 4.8, '#8dff8a', 'center');
     } else h.text(ctx, r.rank ? 'Prize chest is refilling - this was practice.' : 'Get a medal to win a prize!', VW / 2, 118, 5, '#bfe8ff', 'center');
+    if (r.quest) { wrap(ctx, r.quest, VW / 2, 150, 206, 4.4, '#ffe070', 1); }
   };
   Z.room = function (ctx, t, G) {
     const S = Z.S; if (!S) return;
     GAMES[S.id].bg(ctx, S, t);
-    if (S.g) GAMES[S.id].draw(ctx, t, S, G);
+    if (S.g && S.mode !== 'lobby') GAMES[S.id].draw(ctx, t, S, G);
     else GAMES[S.id].idle(ctx, t, S, G);
     if (S.mode === 'lobby' || S.mode === 'result') { ctx.fillStyle = 'rgba(0,10,20,0.5)'; ctx.fillRect(0, 0, VW, VH); }
     if (S.mode === 'lobby') drawLobby(ctx, G, S, t);

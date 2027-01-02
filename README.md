@@ -182,3 +182,11 @@ Press A at a door to go in, X to leave. Code: js/zones.js.
 ## v0.21 - Charged sonar and Mega Ping
 - Sonar: tap (LT / C) for the quick ping. Hold it to charge a bigger, longer-lasting ping; a ring shows the charge.
 - Fully charged (about 1.5 s) and recharged = **Mega Ping**: a huge golden wave that scares every shark and anglerfish within a very long way and makes you briefly safe. It recharges after 5 minutes of play. A gold pip next to the other cooldowns shows when it is ready.
+
+## v0.22 - Zone quests and tools
+Each zone keeper has three quests (press left/right in the zone lobby to read them): win a medal, hand in materials (press B / Space), then win Gold for a **tool**:
+- **Kelp Shears** (Kelp Mill): plain materials give +1 each.
+- **Rhythm Fins** (Reef Stage): dash recharges 25% faster.
+- **Captain's Spyglass** (Captain's Vault): sonar finds treasure chests twice as far.
+- **Rune Lantern** (Glyph Chamber): your glow reaches much farther.
+- **Ice Pick** (Ice Hut): chiselled veins give +1 material.
